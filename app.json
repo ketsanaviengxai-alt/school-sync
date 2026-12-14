@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "ມ.ສ ຕານມີໄຊ - SchoolSync",
+    "slug": "school-sync",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "schoolsync",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "la.edu.schoolsync"
+    },
+    "android": {
+      "package": "la.edu.schoolsync",
+      "adaptiveIcon": {
+        "backgroundColor": "#2563EB"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
