@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthAccount, PersistedSchoolData } from '../types';
+import { detectRoleFromId } from '../utils/idHelpers';
 
 /**
  * Storage Service Layer (AsyncStorage)
@@ -7,10 +8,10 @@ import { AuthAccount, PersistedSchoolData } from '../types';
  * can be swapped in later without changing UI components.
  */
 
-const DATA_STORAGE_KEY = '@tanmixay_school_sync_data_v2';
-const SESSION_STORAGE_KEY = '@tanmixay_school_sync_session_v2';
+const DATA_STORAGE_KEY = '@tanmixay_school_sync_data_v3';
+const SESSION_STORAGE_KEY = '@tanmixay_school_sync_session_v3';
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export interface SchoolStorageRepository {
   loadData(): Promise<PersistedSchoolData | null>;
@@ -56,7 +57,13 @@ export const storageService: SchoolStorageRepository = {
     try {
       const raw = await AsyncStorage.getItem(SESSION_STORAGE_KEY);
       if (!raw) return null;
-      return JSON.parse(raw) as AuthAccount;
+      const parsed = JSON.parse(raw) as AuthAccount;
+      if (!parsed?.identifier) return null;
+      const detected = detectRoleFromId(parsed.identifier);
+      if (!detected.role || detected.role !== parsed.role) {
+        return null;
+      }
+      return { ...parsed, identifier: detected.normalizedId };
     } catch (err) {
       console.warn('[storageService] Failed to load auth session:', err);
       return null;

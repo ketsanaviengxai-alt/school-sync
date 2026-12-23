@@ -1,6 +1,6 @@
 import React from 'react';
-import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowUpCircle,
   BarChart3,
@@ -10,25 +10,34 @@ import {
 import { Colors, Fonts } from '../../src/theme/theme';
 
 export default function AdminTabsLayout() {
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, 10);
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarLabelPosition: 'below-icon',
         tabBarActiveTintColor: Colors.roles.admin.primary,
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarStyle: {
           backgroundColor: Colors.surface,
           borderTopColor: Colors.border,
           borderTopWidth: 1,
-          height: Platform.OS === 'ios' ? 82 : 66,
+          height: 66 + bottomPadding,
           paddingTop: 8,
-          paddingBottom: Platform.OS === 'ios' ? 22 : 8,
+          paddingBottom: bottomPadding,
+        },
+        tabBarIconStyle: {
+          height: 24,
+          width: 28,
         },
         tabBarLabelStyle: {
           fontFamily: Fonts.medium,
           fontSize: 11,
-          lineHeight: 16,
+          lineHeight: 18,
           marginTop: 2,
+          paddingBottom: 2,
         },
       }}
     >

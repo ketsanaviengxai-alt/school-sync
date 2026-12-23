@@ -1,4 +1,5 @@
 import {
+  AcademicStaff,
   AcademicYear,
   AttendanceRecord,
   AuthAccount,
@@ -30,13 +31,39 @@ export const SCHOOL_INFO = {
 };
 
 /**
- * Demo Login Accounts for Quick Role Switcher & Manual Login Testing
+ * Academic Staff / Admin Profiles (ພະນັກງານວິຊາການ / ຜູ້ບໍລິຫານ — AC01, AC02...)
+ */
+export const MOCK_ACADEMIC_STAFF: AcademicStaff[] = [
+  {
+    id: 'ac-1',
+    staffCode: 'AC01',
+    password: '123456',
+    fullName: 'ອຈ. ວິໄລພອນ ແກ້ວມະນີ',
+    position: 'ຫົວໜ້າພະແນກວິຊາການ',
+    phone: '020 5510 1101',
+    email: 'vilaiphone.k@tanmixay.edu.la',
+    avatarInitials: 'ວພ',
+  },
+  {
+    id: 'ac-2',
+    staffCode: 'AC02',
+    password: '123456',
+    fullName: 'ອຈ. ສຸລິຍາ ພົມມະຈັນ',
+    position: 'ຮອງຫົວໜ້າພະແນກວິຊາການ • ທະບຽນ-ວັດຜົນ',
+    phone: '020 5510 1102',
+    email: 'souliya.p@tanmixay.edu.la',
+    avatarInitials: 'ສຍ',
+  },
+];
+
+/**
+ * Initial Seeded Demo Login Accounts (TMX01/TMX02, TCH01/TCH02, AC01/AC02)
  */
 export const MOCK_AUTH_ACCOUNTS: AuthAccount[] = [
   {
     id: 'auth-student-1',
     role: 'student',
-    identifier: 'ST2026001',
+    identifier: 'TMX01',
     password: '123456',
     displayName: 'ທ້າວ ສົມຊາຍ ພົມມະວົງ',
     subtitle: 'ນັກຮຽນ ຫ້ອງ ມ.5/1 (ຜູ້ປົກຄອງ: ທ່ານ ຄຳພັນ)',
@@ -45,7 +72,7 @@ export const MOCK_AUTH_ACCOUNTS: AuthAccount[] = [
   {
     id: 'auth-student-2',
     role: 'student',
-    identifier: 'ST2026002',
+    identifier: 'TMX02',
     password: '123456',
     displayName: 'ນາງ ມະນີວັນ ສີສຸວົງ',
     subtitle: 'ນັກຮຽນ ຫ້ອງ ມ.5/1 (ຜູ້ປົກຄອງ: ທ່ານ ນາງ ບົວຄຳ)',
@@ -54,20 +81,38 @@ export const MOCK_AUTH_ACCOUNTS: AuthAccount[] = [
   {
     id: 'auth-teacher-1',
     role: 'teacher',
-    identifier: 'TC2026001',
+    identifier: 'TCH01',
     password: '123456',
     displayName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
-    subtitle: 'ຄູປະຈຳຫ້ອງ ມ.5/1 • ວິຊາ ຄະນິດສາດ',
+    subtitle: 'ຄູປະຈຳຫ້ອງ ມ.5/1 • ພາກວິຊາ ຄະນິດສາດ',
     linkedEntityId: 'tch-1',
+  },
+  {
+    id: 'auth-teacher-2',
+    role: 'teacher',
+    identifier: 'TCH02',
+    password: '123456',
+    displayName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ',
+    subtitle: 'ຄູປະຈຳຫ້ອງ ມ.5/2 • ພາກວິຊາ ພາສາລາວ - ວັນນະຄະດີ',
+    linkedEntityId: 'tch-2',
   },
   {
     id: 'auth-admin-1',
     role: 'admin',
-    identifier: 'admin',
+    identifier: 'AC01',
     password: '123456',
     displayName: 'ອຈ. ວິໄລພອນ ແກ້ວມະນີ',
     subtitle: 'ຫົວໜ້າພະແນກວິຊາການ',
-    linkedEntityId: 'adm-1',
+    linkedEntityId: 'ac-1',
+  },
+  {
+    id: 'auth-admin-2',
+    role: 'admin',
+    identifier: 'AC02',
+    password: '123456',
+    displayName: 'ອຈ. ສຸລິຍາ ພົມມະຈັນ',
+    subtitle: 'ຮອງຫົວໜ້າພະແນກວິຊາການ • ທະບຽນ-ວັດຜົນ',
+    linkedEntityId: 'ac-2',
   },
 ];
 
@@ -164,12 +209,12 @@ export const MOCK_CLASSES: SchoolClass[] = [
 ];
 
 /**
- * Teachers (ຄູ-ອາຈານ)
+ * Teachers (ຄູ-ອາຈານ — TCH01, TCH02...)
  */
 export const MOCK_TEACHERS: Teacher[] = [
   {
     id: 'tch-1',
-    teacherCode: 'TC2026001',
+    teacherCode: 'TCH01',
     password: '123456',
     fullName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
     gender: 'male',
@@ -182,7 +227,7 @@ export const MOCK_TEACHERS: Teacher[] = [
   },
   {
     id: 'tch-2',
-    teacherCode: 'TC2026002',
+    teacherCode: 'TCH02',
     password: '123456',
     fullName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ',
     gender: 'female',
@@ -195,7 +240,7 @@ export const MOCK_TEACHERS: Teacher[] = [
   },
   {
     id: 'tch-3',
-    teacherCode: 'TC2026003',
+    teacherCode: 'TCH03',
     password: '123456',
     fullName: 'ອຈ. ສົມພອນ ວົງສາ',
     gender: 'male',
@@ -208,7 +253,7 @@ export const MOCK_TEACHERS: Teacher[] = [
   },
   {
     id: 'tch-4',
-    teacherCode: 'TC2026004',
+    teacherCode: 'TCH04',
     password: '123456',
     fullName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ',
     gender: 'female',
@@ -276,12 +321,12 @@ export const MOCK_SUBJECTS: Subject[] = [
 ];
 
 /**
- * Students (ນັກຮຽນ)
+ * Students (ນັກຮຽນ — TMX01, TMX02...)
  */
 export const MOCK_STUDENTS: Student[] = [
   {
     id: 'stu-1',
-    studentCode: 'ST2026001',
+    studentCode: 'TMX01',
     password: '123456',
     fullName: 'ທ້າວ ສົມຊາຍ ພົມມະວົງ',
     gender: 'male',
@@ -301,7 +346,7 @@ export const MOCK_STUDENTS: Student[] = [
   },
   {
     id: 'stu-2',
-    studentCode: 'ST2026002',
+    studentCode: 'TMX02',
     password: '123456',
     fullName: 'ນາງ ມະນີວັນ ສີສຸວົງ',
     gender: 'female',
@@ -321,7 +366,7 @@ export const MOCK_STUDENTS: Student[] = [
   },
   {
     id: 'stu-3',
-    studentCode: 'ST2026003',
+    studentCode: 'TMX03',
     password: '123456',
     fullName: 'ທ້າວ ພູທອນ ແສງດາລາ',
     gender: 'male',
@@ -341,7 +386,7 @@ export const MOCK_STUDENTS: Student[] = [
   },
   {
     id: 'stu-4',
-    studentCode: 'ST2026004',
+    studentCode: 'TMX04',
     password: '123456',
     fullName: 'ນາງ ສຸດາພອນ ອິນທະວົງ',
     gender: 'female',
@@ -361,7 +406,7 @@ export const MOCK_STUDENTS: Student[] = [
   },
   {
     id: 'stu-5',
-    studentCode: 'ST2026005',
+    studentCode: 'TMX05',
     password: '123456',
     fullName: 'ທ້າວ ອານຸສອນ ລັດຕະນະ',
     gender: 'male',
@@ -381,7 +426,7 @@ export const MOCK_STUDENTS: Student[] = [
   },
   {
     id: 'stu-6',
-    studentCode: 'ST2026006',
+    studentCode: 'TMX06',
     password: '123456',
     fullName: 'ນາງ ດາລາວັນ ຄຳພູມີ',
     gender: 'female',
@@ -401,7 +446,7 @@ export const MOCK_STUDENTS: Student[] = [
   },
   {
     id: 'stu-7',
-    studentCode: 'ST2026007',
+    studentCode: 'TMX07',
     password: '123456',
     fullName: 'ທ້າວ ວິລະສັກ ບຸນມາ',
     gender: 'male',
@@ -421,7 +466,7 @@ export const MOCK_STUDENTS: Student[] = [
   },
   {
     id: 'stu-8',
-    studentCode: 'ST2026008',
+    studentCode: 'TMX08',
     password: '123456',
     fullName: 'ນາງ ປານີ ວົງປະເສີດ',
     gender: 'female',
@@ -441,7 +486,7 @@ export const MOCK_STUDENTS: Student[] = [
   },
   {
     id: 'stu-9',
-    studentCode: 'ST2025042',
+    studentCode: 'TMX09',
     password: '123456',
     fullName: 'ທ້າວ ໄຊຍະສິດ ທຳມະວົງ',
     gender: 'male',
@@ -461,7 +506,7 @@ export const MOCK_STUDENTS: Student[] = [
   },
   {
     id: 'stu-10',
-    studentCode: 'ST2024018',
+    studentCode: 'TMX10',
     password: '123456',
     fullName: 'ນາງ ທິບພະຈັນ ນັນທະວົງ',
     gender: 'female',
@@ -844,6 +889,7 @@ export function createInitialSeedData(): PersistedSchoolData {
     academicYears: MOCK_ACADEMIC_YEARS,
     students: MOCK_STUDENTS,
     teachers: MOCK_TEACHERS,
+    academicStaff: MOCK_ACADEMIC_STAFF,
     classes: MOCK_CLASSES,
     subjects: MOCK_SUBJECTS,
     scores: MOCK_SCORES,

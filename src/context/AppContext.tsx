@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createInitialSeedData,
+  MOCK_ACADEMIC_STAFF,
   MOCK_ACADEMIC_YEARS,
   MOCK_ATTENDANCE,
   MOCK_AUTH_ACCOUNTS,
@@ -26,6 +27,7 @@ import {
 import { CURRENT_SCHEMA_VERSION, storageService } from '../services/storageService';
 import {
   AbsenceSummary,
+  AcademicStaff,
   AcademicYear,
   AssessmentType,
   AttendanceRecord,
@@ -44,8 +46,8 @@ import {
   SubjectScore,
   Teacher,
   TimetableSlot,
-  UserRole,
 } from '../types';
+import { detectRoleFromId, normalizeLoginId } from '../utils/idHelpers';
 
 interface LoginResult {
   success: boolean;
@@ -62,8 +64,7 @@ interface AppContextValue {
   currentUser: AuthAccount | null;
   currentStudent: Student | null;
   currentTeacher: Teacher | null;
-  login: (role: UserRole, identifier: string, password: string) => LoginResult;
-  quickLogin: (role: UserRole, identifier?: string) => AuthAccount | null;
+  login: (identifier: string, password: string) => LoginResult;
   logout: () => void;
 
   // Academic Year
@@ -76,6 +77,7 @@ interface AppContextValue {
   // Datasets (students & semesterSummaries are live-computed from scores/classes)
   students: Student[];
   teachers: Teacher[];
+  academicStaff: AcademicStaff[];
   classes: SchoolClass[];
   subjects: Subject[];
   scores: SubjectScore[];
@@ -175,6 +177,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>(MOCK_ACADEMIC_YEARS);
   const [rawStudents, setRawStudents] = useState<Student[]>(MOCK_STUDENTS);
   const [teachers, setTeachers] = useState<Teacher[]>(MOCK_TEACHERS);
+  const [academicStaff, setAcademicStaff] = useState<AcademicStaff[]>(MOCK_ACADEMIC_STAFF);
   const [classes, setClasses] = useState<SchoolClass[]>(MOCK_CLASSES);
   const [subjects, setSubjects] = useState<Subject[]>(MOCK_SUBJECTS);
   const [scores, setScores] = useState<SubjectScore[]>(MOCK_SCORES);
@@ -201,6 +204,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (savedData.academicYears?.length) setAcademicYears(savedData.academicYears);
         if (savedData.students) setRawStudents(savedData.students);
         if (savedData.teachers) setTeachers(savedData.teachers);
+        if (savedData.academicStaff?.length) setAcademicStaff(savedData.academicStaff);
         if (savedData.classes) setClasses(savedData.classes);
         if (savedData.subjects) setSubjects(savedData.subjects);
         if (savedData.scores) setScores(savedData.scores);
@@ -232,6 +236,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       academicYears,
       students: rawStudents,
       teachers,
+      academicStaff,
       classes,
       subjects,
       scores,
@@ -246,6 +251,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     academicYears,
     rawStudents,
     teachers,
+    academicStaff,
     classes,
     subjects,
     scores,
@@ -292,6 +298,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAcademicYears(seed.academicYears);
     setRawStudents(seed.students);
     setTeachers(seed.teachers);
+    setAcademicStaff(seed.academicStaff ?? MOCK_ACADEMIC_STAFF);
     setClasses(seed.classes);
     setSubjects(seed.subjects);
     setScores(seed.scores);
@@ -302,86 +309,133 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setNotifications(seed.notifications);
   };
 
-  // --- Auth (supports dynamic students & teachers created in Admin, plus demo accounts) ---
-  const login = (role: UserRole, identifier: string, password: string): LoginResult => {
-    const trimmedId = identifier.trim();
-    if (!trimmedId || !password.trim()) {
-      return { success: false, error: 'ກະລຸນາປ້ອນຂໍ້ມູນເຂົ້າສູ່ລະບົບໃຫ້ຄົບຖ້ວນ' };
+  // --- Unified Auth (automatic role detection from TMX / TCH / AC ID prefixes) ---
+  const login = (identifier: string, password: string): LoginResult => {
+    const normalizedId = normalizeLoginId(identifier);
+    if (!normalizedId || !password.trim()) {
+      return {
+        success: false,
+        error: 'ກະລຸນາປ້ອນລະຫັດເຂົ້າສູ່ລະບົບ ແລະ ລະຫັດຜ່ານໃຫ້ຄົບຖ້ວນ',
+      };
     }
 
-    if (role === 'student') {
+    const detected = detectRoleFromId(normalizedId);
+    if (!detected.role) {
+      return {
+        success: false,
+        error: detected.error ?? 'ຮູບແບບລະຫັດເຂົ້າສູ່ລະບົບບໍ່ຖືກຕ້ອງ',
+      };
+    }
+
+    if (detected.role === 'student') {
       const stu = students.find(
-        (s) => s.studentCode.toLowerCase() === trimmedId.toLowerCase()
+        (s) => normalizeLoginId(s.studentCode) === normalizedId
       );
-      if (stu && (stu.password ?? '123456') === password) {
-        const account: AuthAccount = {
-          id: `auth-${stu.id}`,
-          role: 'student',
-          identifier: stu.studentCode,
-          password,
-          displayName: stu.fullName,
-          subtitle: `ນັກຮຽນ ຫ້ອງ ${stu.className} (ຜູ້ປົກຄອງ: ${stu.parentName})`,
-          linkedEntityId: stu.id,
+      if (!stu) {
+        return {
+          success: false,
+          error: `ບໍ່ພົບບັນຊີນັກຮຽນລະຫັດ "${normalizedId}" ໃນລະບົບ`,
         };
-        setCurrentUser(account);
-        storageService.saveSession(account);
-        return { success: true, account };
       }
-    } else if (role === 'teacher') {
+      if ((stu.password ?? '123456') !== password) {
+        return {
+          success: false,
+          error: 'ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ (ລະຫັດຜ່ານທົດລອງ: 123456)',
+        };
+      }
+      const account: AuthAccount = {
+        id: `auth-${stu.id}`,
+        role: 'student',
+        identifier: normalizeLoginId(stu.studentCode),
+        password,
+        displayName: stu.fullName,
+        subtitle: `ນັກຮຽນ ຫ້ອງ ${stu.className} (ຜູ້ປົກຄອງ: ${stu.parentName})`,
+        linkedEntityId: stu.id,
+      };
+      setCurrentUser(account);
+      storageService.saveSession(account);
+      return { success: true, account };
+    }
+
+    if (detected.role === 'teacher') {
       const tch = teachers.find(
-        (t) => t.teacherCode.toLowerCase() === trimmedId.toLowerCase()
+        (t) => normalizeLoginId(t.teacherCode) === normalizedId
       );
-      if (tch && (tch.password ?? '123456') === password) {
-        const homeroom = classes.find((c) => c.id === tch.homeroomClassId);
-        const account: AuthAccount = {
-          id: `auth-${tch.id}`,
-          role: 'teacher',
-          identifier: tch.teacherCode,
-          password,
-          displayName: tch.fullName,
-          subtitle: homeroom
-            ? `ຄູປະຈຳຫ້ອງ ${homeroom.name} • ${tch.department}`
-            : `ພາກວິຊາ ${tch.department}`,
-          linkedEntityId: tch.id,
+      if (!tch) {
+        return {
+          success: false,
+          error: `ບໍ່ພົບບັນຊີຄູ-ອາຈານລະຫັດ "${normalizedId}" ໃນລະບົບ`,
         };
-        setCurrentUser(account);
-        storageService.saveSession(account);
-        return { success: true, account };
       }
-    } else {
-      const match = MOCK_AUTH_ACCOUNTS.find(
-        (acc) =>
-          acc.role === 'admin' &&
-          acc.identifier.toLowerCase() === trimmedId.toLowerCase() &&
-          acc.password === password
-      );
-      if (match) {
-        setCurrentUser(match);
-        storageService.saveSession(match);
-        return { success: true, account: match };
+      if ((tch.password ?? '123456') !== password) {
+        return {
+          success: false,
+          error: 'ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ (ລະຫັດຜ່ານທົດລອງ: 123456)',
+        };
       }
+      const homeroom = classes.find((c) => c.id === tch.homeroomClassId);
+      const account: AuthAccount = {
+        id: `auth-${tch.id}`,
+        role: 'teacher',
+        identifier: normalizeLoginId(tch.teacherCode),
+        password,
+        displayName: tch.fullName,
+        subtitle: homeroom
+          ? `ຄູປະຈຳຫ້ອງ ${homeroom.name} • ${tch.department}`
+          : `ພາກວິຊາ ${tch.department}`,
+        linkedEntityId: tch.id,
+      };
+      setCurrentUser(account);
+      storageService.saveSession(account);
+      return { success: true, account };
     }
 
-    return {
-      success: false,
-      error: 'ລະຫັດຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ (ລະຫັດຜ່ານທົດລອງ: 123456)',
-    };
-  };
-
-  const quickLogin = (role: UserRole, identifier?: string): AuthAccount | null => {
-    const match = identifier
-      ? MOCK_AUTH_ACCOUNTS.find(
-          (acc) =>
-            acc.role === role &&
-            acc.identifier.toLowerCase() === identifier.toLowerCase()
-        ) ?? null
-      : MOCK_AUTH_ACCOUNTS.find((acc) => acc.role === role) ?? null;
-
-    if (match) {
-      setCurrentUser(match);
-      storageService.saveSession(match);
+    // detected.role === 'admin' (AC prefix -> Academic Staff / Admin)
+    const staff = academicStaff.find(
+      (a) => normalizeLoginId(a.staffCode) === normalizedId
+    );
+    if (staff) {
+      if ((staff.password ?? '123456') !== password) {
+        return {
+          success: false,
+          error: 'ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ (ລະຫັດຜ່ານທົດລອງ: 123456)',
+        };
+      }
+      const account: AuthAccount = {
+        id: `auth-${staff.id}`,
+        role: 'admin',
+        identifier: normalizeLoginId(staff.staffCode),
+        password,
+        displayName: staff.fullName,
+        subtitle: staff.position,
+        linkedEntityId: staff.id,
+      };
+      setCurrentUser(account);
+      storageService.saveSession(account);
+      return { success: true, account };
     }
-    return match;
+
+    const fallbackAdmin = MOCK_AUTH_ACCOUNTS.find(
+      (acc) =>
+        acc.role === 'admin' &&
+        normalizeLoginId(acc.identifier) === normalizedId
+    );
+    if (!fallbackAdmin) {
+      return {
+        success: false,
+        error: `ບໍ່ພົບບັນຊີວິຊາການລະຫັດ "${normalizedId}" ໃນລະບົບ`,
+      };
+    }
+    if (fallbackAdmin.password !== password) {
+      return {
+        success: false,
+        error: 'ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ (ລະຫັດຜ່ານທົດລອງ: 123456)',
+      };
+    }
+
+    setCurrentUser(fallbackAdmin);
+    storageService.saveSession(fallbackAdmin);
+    return { success: true, account: fallbackAdmin };
   };
 
   const logout = () => {
@@ -739,12 +793,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- Admin Master Data CRUD ---
   const addStudent = (student: Omit<Student, 'id'>) => {
     setRawStudents((prev) => [
-      { ...student, password: student.password ?? '123456', id: `stu-${Date.now()}` },
+      {
+        ...student,
+        studentCode: normalizeLoginId(student.studentCode),
+        password: student.password ?? '123456',
+        id: `stu-${Date.now()}`,
+      },
       ...prev,
     ]);
   };
   const updateStudent = (student: Student) => {
-    setRawStudents((prev) => prev.map((s) => (s.id === student.id ? student : s)));
+    const normalized = {
+      ...student,
+      studentCode: normalizeLoginId(student.studentCode),
+    };
+    setRawStudents((prev) => prev.map((s) => (s.id === normalized.id ? normalized : s)));
   };
   const deleteStudent = (id: string) => {
     setRawStudents((prev) => prev.filter((s) => s.id !== id));
@@ -777,12 +840,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addTeacher = (teacher: Omit<Teacher, 'id'>) => {
     setTeachers((prev) => [
-      { ...teacher, password: teacher.password ?? '123456', id: `tch-${Date.now()}` },
+      {
+        ...teacher,
+        teacherCode: normalizeLoginId(teacher.teacherCode),
+        password: teacher.password ?? '123456',
+        id: `tch-${Date.now()}`,
+      },
       ...prev,
     ]);
   };
   const updateTeacher = (teacher: Teacher) => {
-    setTeachers((prev) => prev.map((t) => (t.id === teacher.id ? teacher : t)));
+    const normalized = {
+      ...teacher,
+      teacherCode: normalizeLoginId(teacher.teacherCode),
+    };
+    setTeachers((prev) => prev.map((t) => (t.id === normalized.id ? normalized : t)));
   };
   const deleteTeacher = (id: string) => {
     setTeachers((prev) => prev.filter((t) => t.id !== id));
@@ -824,7 +896,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentStudent,
         currentTeacher,
         login,
-        quickLogin,
         logout,
         academicYears,
         activeAcademicYear,
@@ -833,6 +904,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleAcademicYearSemester,
         students,
         teachers,
+        academicStaff,
         classes,
         subjects,
         scores,

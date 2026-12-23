@@ -27,11 +27,11 @@ export type AssessmentType = 'monthly' | 'exam';
 export interface AuthAccount {
   id: string;
   role: UserRole;
-  identifier: string; // Student ID, Teacher ID, or Admin Username
+  identifier: string; // Unified login ID: TMX01 (Student/Parent), TCH01 (Teacher), or AC01 (Academic Staff)
   password: string;
   displayName: string;
   subtitle: string;
-  linkedEntityId: string; // Maps to Student.id, Teacher.id, or Admin profile
+  linkedEntityId: string; // Maps to Student.id, Teacher.id, or AcademicStaff.id
 }
 
 export interface AcademicYear {
@@ -64,7 +64,7 @@ export interface Subject {
 
 export interface Student {
   id: string;
-  studentCode: string; // e.g., "ST2026001"
+  studentCode: string; // e.g., "TMX01"
   password?: string; // Defaults to "123456"
   fullName: string;
   gender: 'male' | 'female';
@@ -85,7 +85,7 @@ export interface Student {
 
 export interface Teacher {
   id: string;
-  teacherCode: string; // e.g., "TC2026001"
+  teacherCode: string; // e.g., "TCH01"
   password?: string; // Defaults to "123456"
   fullName: string;
   gender: 'male' | 'female';
@@ -94,6 +94,17 @@ export interface Teacher {
   department: string;
   subjectIds: string[];
   homeroomClassId?: string;
+  avatarInitials: string;
+}
+
+export interface AcademicStaff {
+  id: string;
+  staffCode: string; // e.g., "AC01"
+  password?: string; // Defaults to "123456"
+  fullName: string;
+  position: string;
+  phone: string;
+  email: string;
   avatarInitials: string;
 }
 
@@ -207,6 +218,7 @@ export interface PersistedSchoolData {
   academicYears: AcademicYear[];
   students: Student[];
   teachers: Teacher[];
+  academicStaff?: AcademicStaff[];
   classes: SchoolClass[];
   subjects: Subject[];
   scores: SubjectScore[];

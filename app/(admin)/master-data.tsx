@@ -16,6 +16,11 @@ import { DAY_LABELS } from '../../src/data/mockData';
 import { Colors, Fonts, Radius, Spacing, Typography } from '../../src/theme/theme';
 import { DayOfWeek } from '../../src/types';
 import { showAlert, showConfirm } from '../../src/utils/alerts';
+import {
+  generateNextSequentialCode,
+  isValidRoleCode,
+  normalizeLoginId,
+} from '../../src/utils/idHelpers';
 
 type EntityTab =
   | 'students'
@@ -198,13 +203,34 @@ export default function AdminMasterDataScreen() {
 
     if (activeTab === 'students') {
       const targetClass = classes.find((c) => c.id === pickedClassId) ?? classes[0];
+      const nextStudentCode = generateNextSequentialCode(
+        'student',
+        students.map((s) => s.studentCode)
+      );
       if (editingId) {
         const existing = students.find((s) => s.id === editingId);
         if (existing) {
+          const codeToUse = field2.trim()
+            ? normalizeLoginId(field2)
+            : normalizeLoginId(existing.studentCode);
+          if (!isValidRoleCode('student', codeToUse)) {
+            showAlert(
+              'ລະຫັດນັກຮຽນບໍ່ຖືກຕ້ອງ',
+              'ລະຫັດນັກຮຽນຕ້ອງຂຶ້ນຕົ້ນດ້ວຍ TMX ຕາມດ້ວຍຕົວເລກລຳດັບ ເຊັ່ນ: TMX01'
+            );
+            return;
+          }
+          const duplicate = students.some(
+            (s) => s.id !== editingId && normalizeLoginId(s.studentCode) === codeToUse
+          );
+          if (duplicate) {
+            showAlert('ລະຫັດຊ້ຳກັນ', `ລະຫັດນັກຮຽນ "${codeToUse}" ມີຢູ່ໃນລະບົບແລ້ວ.`);
+            return;
+          }
           updateStudent({
             ...existing,
             fullName: field1.trim(),
-            studentCode: field2.trim() || existing.studentCode,
+            studentCode: codeToUse,
             parentName: field3.trim() || existing.parentName,
             parentPhone: field4.trim() || existing.parentPhone,
             classId: targetClass?.id ?? existing.classId,
@@ -213,8 +239,25 @@ export default function AdminMasterDataScreen() {
           });
         }
       } else {
+        const codeToUse = field2.trim()
+          ? normalizeLoginId(field2)
+          : nextStudentCode;
+        if (!isValidRoleCode('student', codeToUse)) {
+          showAlert(
+            'ລະຫັດນັກຮຽນບໍ່ຖືກຕ້ອງ',
+            `ລະຫັດນັກຮຽນຕ້ອງຂຶ້ນຕົ້ນດ້ວຍ TMX ຕາມດ້ວຍຕົວເລກລຳດັບ ເຊັ່ນ: ${nextStudentCode}`
+          );
+          return;
+        }
+        const duplicate = students.some(
+          (s) => normalizeLoginId(s.studentCode) === codeToUse
+        );
+        if (duplicate) {
+          showAlert('ລະຫັດຊ້ຳກັນ', `ລະຫັດນັກຮຽນ "${codeToUse}" ມີຢູ່ໃນລະບົບແລ້ວ.`);
+          return;
+        }
         addStudent({
-          studentCode: field2.trim() || `ST2026${String(students.length + 11).padStart(3, '0')}`,
+          studentCode: codeToUse,
           password: '123456',
           fullName: field1.trim(),
           gender: 'male',
@@ -234,20 +277,58 @@ export default function AdminMasterDataScreen() {
         });
       }
     } else if (activeTab === 'teachers') {
+      const nextTeacherCode = generateNextSequentialCode(
+        'teacher',
+        teachers.map((t) => t.teacherCode)
+      );
       if (editingId) {
         const existing = teachers.find((t) => t.id === editingId);
         if (existing) {
+          const codeToUse = field2.trim()
+            ? normalizeLoginId(field2)
+            : normalizeLoginId(existing.teacherCode);
+          if (!isValidRoleCode('teacher', codeToUse)) {
+            showAlert(
+              'ລະຫັດຄູ-ອາຈານບໍ່ຖືກຕ້ອງ',
+              'ລະຫັດຄູ-ອາຈານຕ້ອງຂຶ້ນຕົ້ນດ້ວຍ TCH ຕາມດ້ວຍຕົວເລກລຳດັບ ເຊັ່ນ: TCH01'
+            );
+            return;
+          }
+          const duplicate = teachers.some(
+            (t) => t.id !== editingId && normalizeLoginId(t.teacherCode) === codeToUse
+          );
+          if (duplicate) {
+            showAlert('ລະຫັດຊ້ຳກັນ', `ລະຫັດຄູ-ອາຈານ "${codeToUse}" ມີຢູ່ໃນລະບົບແລ້ວ.`);
+            return;
+          }
           updateTeacher({
             ...existing,
             fullName: field1.trim(),
-            teacherCode: field2.trim() || existing.teacherCode,
+            teacherCode: codeToUse,
             department: field3.trim() || existing.department,
             phone: field4.trim() || existing.phone,
           });
         }
       } else {
+        const codeToUse = field2.trim()
+          ? normalizeLoginId(field2)
+          : nextTeacherCode;
+        if (!isValidRoleCode('teacher', codeToUse)) {
+          showAlert(
+            'ລະຫັດຄູ-ອາຈານບໍ່ຖືກຕ້ອງ',
+            `ລະຫັດຄູ-ອາຈານຕ້ອງຂຶ້ນຕົ້ນດ້ວຍ TCH ຕາມດ້ວຍຕົວເລກລຳດັບ ເຊັ່ນ: ${nextTeacherCode}`
+          );
+          return;
+        }
+        const duplicate = teachers.some(
+          (t) => normalizeLoginId(t.teacherCode) === codeToUse
+        );
+        if (duplicate) {
+          showAlert('ລະຫັດຊ້ຳກັນ', `ລະຫັດຄູ-ອາຈານ "${codeToUse}" ມີຢູ່ໃນລະບົບແລ້ວ.`);
+          return;
+        }
         addTeacher({
-          teacherCode: field2.trim() || `TC20260${teachers.length + 1}`,
+          teacherCode: codeToUse,
           password: '123456',
           fullName: field1.trim(),
           gender: 'female',
@@ -334,18 +415,27 @@ export default function AdminMasterDataScreen() {
     setModalOpen(false);
   };
 
+  const nextSuggestedStudentCode = generateNextSequentialCode(
+    'student',
+    students.map((s) => s.studentCode)
+  );
+  const nextSuggestedTeacherCode = generateNextSequentialCode(
+    'teacher',
+    teachers.map((t) => t.teacherCode)
+  );
+
   const formMeta = {
     students: {
       title: editingId ? 'ແກ້ໄຂຂໍ້ມູນນັກຮຽນ' : 'ເພີ່ມນັກຮຽນໃໝ່',
       f1: 'ຊື່ ແລະ ນາມສະກຸນ',
-      f2: 'ລະຫັດນັກຮຽນ (ເຊັ່ນ: ST2026011)',
+      f2: `ລະຫັດນັກຮຽນ (ເຊັ່ນ: ${nextSuggestedStudentCode})`,
       f3: 'ຊື່ຜູ້ປົກຄອງ',
       f4: 'ເບີໂທຜູ້ປົກຄອງ',
     },
     teachers: {
       title: editingId ? 'ແກ້ໄຂຂໍ້ມູນຄູ-ອາຈານ' : 'ເພີ່ມຄູ-ອາຈານໃໝ່',
       f1: 'ຊື່ ແລະ ນາມສະກຸນ',
-      f2: 'ລະຫັດຄູ (ເຊັ່ນ: TC2026005)',
+      f2: `ລະຫັດຄູ-ອາຈານ (ເຊັ່ນ: ${nextSuggestedTeacherCode})`,
       f3: 'ພາກວິຊາ',
       f4: 'ເບີໂທລະສັບ',
     },
