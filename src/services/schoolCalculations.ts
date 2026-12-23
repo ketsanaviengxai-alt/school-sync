@@ -27,6 +27,39 @@ export function nowFormatted(): string {
   return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
 }
 
+/**
+ * Formats structured Lao address fields (ບ້ານ / ເມືອງ / ແຂວງ) cleanly without duplicate prefixes.
+ */
+export function formatLaoAddress(
+  village?: string,
+  district?: string,
+  province?: string,
+  fallback = ''
+): string {
+  const parts: string[] = [];
+  const v = village?.trim();
+  const d = district?.trim();
+  const p = province?.trim();
+
+  if (v) {
+    const cleanV = v.replace(/^ບ້ານ\s*/i, '');
+    parts.push(`ບ້ານ ${cleanV}`);
+  }
+  if (d) {
+    const cleanD = d.replace(/^ເມືອງ\s*/i, '');
+    parts.push(`ເມືອງ ${cleanD}`);
+  }
+  if (p) {
+    if (p.startsWith('ນະຄອນຫຼວງ') || p.startsWith('ແຂວງ')) {
+      parts.push(p);
+    } else {
+      parts.push(`ແຂວງ ${p}`);
+    }
+  }
+
+  return parts.length > 0 ? parts.join(', ') : fallback;
+}
+
 export function getTodayDayOfWeek(): DayOfWeek {
   const day = new Date().getDay(); // 0 Sun .. 6 Sat
   if (day === 2) return 'tue';

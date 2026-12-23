@@ -7,17 +7,23 @@ import {
   MOCK_AUTH_ACCOUNTS,
   MOCK_CLASSES,
   MOCK_CONDUCT_LOGS,
+  MOCK_GRADE_LEVELS,
+  MOCK_HOMEROOM_ASSIGNMENTS,
   MOCK_LEAVE_REQUESTS,
   MOCK_NOTIFICATIONS,
+  MOCK_REGISTRATIONS,
   MOCK_SCORES,
   MOCK_SEMESTER_SUMMARIES,
+  MOCK_STUDENT_STATUS_RECORDS,
   MOCK_STUDENTS,
   MOCK_SUBJECTS,
   MOCK_TEACHERS,
+  MOCK_TEACHING_ASSIGNMENTS,
   MOCK_TIMETABLE,
 } from '../data/mockData';
 import {
   computeAbsenceSummary,
+  formatLaoAddress,
   getNotificationsForStudent,
   isNotificationReadByStudent,
   nowFormatted,
@@ -34,20 +40,32 @@ import {
   AttendanceStatus,
   AuthAccount,
   ConductLog,
+  GradeLevel,
+  HomeroomAssignment,
   LeaveRequest,
   NotificationItem,
   NotificationType,
   PersistedSchoolData,
+  RegistrationType,
   SchoolClass,
   SemesterSummary,
   Student,
+  StudentRegistration,
   StudentStatus,
+  StudentStatusRecord,
   Subject,
   SubjectScore,
+  SystemUser,
   Teacher,
+  TeachingAssignment,
   TimetableSlot,
 } from '../types';
-import { detectRoleFromId, normalizeLoginId } from '../utils/idHelpers';
+import {
+  detectRoleFromId,
+  generateNextSequentialCode,
+  generateSequentialId,
+  normalizeLoginId,
+} from '../utils/idHelpers';
 
 interface LoginResult {
   success: boolean;
@@ -60,33 +78,34 @@ interface AppContextValue {
   isHydrated: boolean;
   resetAllData: () => Promise<void>;
 
-  // Auth
+  // Auth (D17)
   currentUser: AuthAccount | null;
   currentStudent: Student | null;
   currentTeacher: Teacher | null;
   login: (identifier: string, password: string) => LoginResult;
   logout: () => void;
 
-  // Academic Year
-  academicYears: AcademicYear[];
+  // D1–D17 Datasets
+  students: Student[]; // D1 (live GPA & rank computed)
+  teachers: Teacher[]; // D2
+  subjects: Subject[]; // D3
+  academicYears: AcademicYear[]; // D4
   activeAcademicYear: AcademicYear;
-  addAcademicYear: (payload: Omit<AcademicYear, 'id'>) => void;
-  setActiveAcademicYear: (id: string) => void;
-  toggleAcademicYearSemester: (id: string) => void;
-
-  // Datasets (students & semesterSummaries are live-computed from scores/classes)
-  students: Student[];
-  teachers: Teacher[];
-  academicStaff: AcademicStaff[];
-  classes: SchoolClass[];
-  subjects: Subject[];
-  scores: SubjectScore[];
-  semesterSummaries: SemesterSummary[];
-  attendance: AttendanceRecord[];
-  conductLogs: ConductLog[];
-  timetable: TimetableSlot[];
-  leaveRequests: LeaveRequest[];
-  notifications: NotificationItem[];
+  gradeLevels: GradeLevel[]; // D5
+  classes: SchoolClass[]; // D6
+  homeroomAssignments: HomeroomAssignment[]; // D7
+  teachingAssignments: TeachingAssignment[]; // D8
+  timetable: TimetableSlot[]; // D9
+  registrations: StudentRegistration[]; // D10
+  studentStatusRecords: StudentStatusRecord[]; // D11
+  attendance: AttendanceRecord[]; // D12
+  scores: SubjectScore[]; // D13
+  semesterSummaries: SemesterSummary[]; // D13 computed summaries
+  conductLogs: ConductLog[]; // D14
+  leaveRequests: LeaveRequest[]; // D15
+  notifications: NotificationItem[]; // D16
+  systemUsers: SystemUser[]; // D17
+  academicStaff: AcademicStaff[]; // D17 AC profiles
 
   // Computed Helpers
   getStudentAbsenceSummary: (studentId?: string) => AbsenceSummary;
@@ -94,7 +113,7 @@ interface AppContextValue {
   getUnreadNotificationCount: (student?: Student | null) => number;
   isNotificationRead: (noti: NotificationItem, studentId?: string) => boolean;
 
-  // Student & Notification Actions
+  // Student & Notification Actions (D15, D16)
   submitLeaveRequest: (payload: {
     studentId: string;
     startDate: string;
@@ -106,7 +125,7 @@ interface AppContextValue {
   markAllNotificationsRead: (studentId?: string) => void;
   clearReadNotifications: (studentId?: string) => void;
 
-  // Teacher Actions
+  // Teacher Actions (D12, D13, D14, D15, D16)
   saveAttendanceBatch: (payload: {
     classId: string;
     subjectId: string;
@@ -145,27 +164,57 @@ interface AppContextValue {
     targetId?: string;
   }) => void;
 
-  // Admin Master Data CRUD & Registration Actions
+  // Admin Master Data & Registration Actions (D1–D11, D17)
   addStudent: (student: Omit<Student, 'id'>) => void;
   updateStudent: (student: Student) => void;
   deleteStudent: (id: string) => void;
-  updateStudentStatus: (studentId: string, status: StudentStatus) => void;
-  promoteStudents: (studentIds: string[]) => void;
 
   addTeacher: (teacher: Omit<Teacher, 'id'>) => void;
   updateTeacher: (teacher: Teacher) => void;
   deleteTeacher: (id: string) => void;
 
-  addClass: (schoolClass: Omit<SchoolClass, 'id'>) => void;
-  updateClass: (schoolClass: SchoolClass) => void;
-  deleteClass: (id: string) => void;
-
   addSubject: (subject: Omit<Subject, 'id'>) => void;
   updateSubject: (subject: Subject) => void;
   deleteSubject: (id: string) => void;
 
+  addAcademicYear: (payload: Omit<AcademicYear, 'id'>) => void;
+  setActiveAcademicYear: (id: string) => void;
+  toggleAcademicYearSemester: (id: string) => void;
+  deleteAcademicYear: (id: string) => void;
+
+  addGradeLevel: (payload: Omit<GradeLevel, 'id'>) => void;
+  updateGradeLevel: (grade: GradeLevel) => void;
+  deleteGradeLevel: (id: string) => void;
+
+  addClass: (schoolClass: Omit<SchoolClass, 'id'>) => void;
+  updateClass: (schoolClass: SchoolClass) => void;
+  deleteClass: (id: string) => void;
+
+  assignHomeroomTeacher: (payload: { classId: string; teacherId: string }) => void;
+  deleteHomeroomAssignment: (id: string) => void;
+
+  addTeachingAssignment: (payload: {
+    teacherId: string;
+    subjectId: string;
+    classId: string;
+    weeklyHours?: number;
+  }) => void;
+  deleteTeachingAssignment: (id: string) => void;
+
   addTimetableSlot: (slot: Omit<TimetableSlot, 'id'>) => void;
   deleteTimetableSlot: (id: string) => void;
+
+  addRegistration: (payload: {
+    studentId: string;
+    classId: string;
+    registrationType?: RegistrationType;
+  }) => void;
+  promoteStudents: (studentIds: string[]) => void;
+  updateStudentStatus: (studentId: string, status: StudentStatus, note?: string) => void;
+
+  addAcademicStaff: (payload: Omit<AcademicStaff, 'id'>) => void;
+  updateAcademicStaff: (staff: AcademicStaff) => void;
+  deleteAcademicStaff: (id: string) => void;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -174,22 +223,79 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isHydrated, setIsHydrated] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthAccount | null>(null);
 
-  const [academicYears, setAcademicYears] = useState<AcademicYear[]>(MOCK_ACADEMIC_YEARS);
-  const [rawStudents, setRawStudents] = useState<Student[]>(MOCK_STUDENTS);
-  const [teachers, setTeachers] = useState<Teacher[]>(MOCK_TEACHERS);
-  const [academicStaff, setAcademicStaff] = useState<AcademicStaff[]>(MOCK_ACADEMIC_STAFF);
-  const [classes, setClasses] = useState<SchoolClass[]>(MOCK_CLASSES);
-  const [subjects, setSubjects] = useState<Subject[]>(MOCK_SUBJECTS);
-  const [scores, setScores] = useState<SubjectScore[]>(MOCK_SCORES);
-  const [attendance, setAttendance] = useState<AttendanceRecord[]>(MOCK_ATTENDANCE);
-  const [conductLogs, setConductLogs] = useState<ConductLog[]>(MOCK_CONDUCT_LOGS);
-  const [timetable, setTimetable] = useState<TimetableSlot[]>(MOCK_TIMETABLE);
-  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>(MOCK_LEAVE_REQUESTS);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(MOCK_NOTIFICATIONS);
+  // D1–D17 Core State
+  const [rawStudents, setRawStudents] = useState<Student[]>(MOCK_STUDENTS); // D1
+  const [teachers, setTeachers] = useState<Teacher[]>(MOCK_TEACHERS); // D2
+  const [subjects, setSubjects] = useState<Subject[]>(MOCK_SUBJECTS); // D3
+  const [academicYears, setAcademicYears] = useState<AcademicYear[]>(MOCK_ACADEMIC_YEARS); // D4
+  const [gradeLevels, setGradeLevels] = useState<GradeLevel[]>(MOCK_GRADE_LEVELS); // D5
+  const [classes, setClasses] = useState<SchoolClass[]>(MOCK_CLASSES); // D6
+  const [homeroomAssignments, setHomeroomAssignments] = useState<HomeroomAssignment[]>(
+    MOCK_HOMEROOM_ASSIGNMENTS
+  ); // D7
+  const [teachingAssignments, setTeachingAssignments] = useState<TeachingAssignment[]>(
+    MOCK_TEACHING_ASSIGNMENTS
+  ); // D8
+  const [timetable, setTimetable] = useState<TimetableSlot[]>(MOCK_TIMETABLE); // D9
+  const [registrations, setRegistrations] =
+    useState<StudentRegistration[]>(MOCK_REGISTRATIONS); // D10
+  const [studentStatusRecords, setStudentStatusRecords] = useState<StudentStatusRecord[]>(
+    MOCK_STUDENT_STATUS_RECORDS
+  ); // D11
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>(MOCK_ATTENDANCE); // D12
+  const [scores, setScores] = useState<SubjectScore[]>(MOCK_SCORES); // D13
+  const [conductLogs, setConductLogs] = useState<ConductLog[]>(MOCK_CONDUCT_LOGS); // D14
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>(MOCK_LEAVE_REQUESTS); // D15
+  const [notifications, setNotifications] = useState<NotificationItem[]>(MOCK_NOTIFICATIONS); // D16
+  const [academicStaff, setAcademicStaff] = useState<AcademicStaff[]>(MOCK_ACADEMIC_STAFF); // D17 AC
 
   const hasHydratedRef = useRef(false);
 
-  // Hydrate persisted state & session from AsyncStorage on startup
+  // Live-derived D17 System Users (TMX / TCH / AC) always synchronized with D1, D2, and AC profiles
+  const systemUsers = useMemo<SystemUser[]>(() => {
+    const studentUsers: SystemUser[] = rawStudents.map((stu) => ({
+      id: `USR-${normalizeLoginId(stu.studentCode)}`,
+      role: 'student',
+      identifier: normalizeLoginId(stu.studentCode),
+      password: stu.password ?? '123456',
+      displayName: stu.fullName,
+      subtitle: `ນັກຮຽນ ຫ້ອງ ${stu.className} (ຜູ້ປົກຄອງ: ${stu.parentName})`,
+      linkedEntityId: stu.id,
+      isActive: stu.status === 'active',
+    }));
+
+    const teacherUsers: SystemUser[] = teachers.map((tch) => {
+      const homeroom = classes.find((c) => c.id === tch.homeroomClassId);
+      const posPrefix = tch.position ? `${tch.position} • ` : '';
+      return {
+        id: `USR-${normalizeLoginId(tch.teacherCode)}`,
+        role: 'teacher',
+        identifier: normalizeLoginId(tch.teacherCode),
+        password: tch.password ?? '123456',
+        displayName: tch.fullName,
+        subtitle: homeroom
+          ? `${posPrefix}ຄູປະຈຳຫ້ອງ ${homeroom.name} • ${tch.department}`
+          : `${posPrefix}ພາກວິຊາ ${tch.department}`,
+        linkedEntityId: tch.id,
+        isActive: true,
+      };
+    });
+
+    const adminUsers: SystemUser[] = academicStaff.map((staff) => ({
+      id: `USR-${normalizeLoginId(staff.staffCode)}`,
+      role: 'admin',
+      identifier: normalizeLoginId(staff.staffCode),
+      password: staff.password ?? '123456',
+      displayName: staff.fullName,
+      subtitle: staff.position,
+      linkedEntityId: staff.id,
+      isActive: true,
+    }));
+
+    return [...studentUsers, ...teacherUsers, ...adminUsers];
+  }, [rawStudents, teachers, classes, academicStaff]);
+
+  // Hydrate persisted D1–D17 state & session from AsyncStorage on startup
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -201,18 +307,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!mounted) return;
 
       if (savedData) {
-        if (savedData.academicYears?.length) setAcademicYears(savedData.academicYears);
         if (savedData.students) setRawStudents(savedData.students);
         if (savedData.teachers) setTeachers(savedData.teachers);
-        if (savedData.academicStaff?.length) setAcademicStaff(savedData.academicStaff);
-        if (savedData.classes) setClasses(savedData.classes);
         if (savedData.subjects) setSubjects(savedData.subjects);
-        if (savedData.scores) setScores(savedData.scores);
-        if (savedData.attendance) setAttendance(savedData.attendance);
-        if (savedData.conductLogs) setConductLogs(savedData.conductLogs);
+        if (savedData.academicYears?.length) setAcademicYears(savedData.academicYears);
+        if (savedData.gradeLevels?.length) setGradeLevels(savedData.gradeLevels);
+        if (savedData.classes) setClasses(savedData.classes);
+        if (savedData.homeroomAssignments) setHomeroomAssignments(savedData.homeroomAssignments);
+        if (savedData.teachingAssignments) setTeachingAssignments(savedData.teachingAssignments);
         if (savedData.timetable) setTimetable(savedData.timetable);
+        if (savedData.registrations) setRegistrations(savedData.registrations);
+        if (savedData.studentStatusRecords) setStudentStatusRecords(savedData.studentStatusRecords);
+        if (savedData.attendance) setAttendance(savedData.attendance);
+        if (savedData.scores) setScores(savedData.scores);
+        if (savedData.conductLogs) setConductLogs(savedData.conductLogs);
         if (savedData.leaveRequests) setLeaveRequests(savedData.leaveRequests);
         if (savedData.notifications) setNotifications(savedData.notifications);
+        if (savedData.academicStaff?.length) setAcademicStaff(savedData.academicStaff);
       }
 
       if (savedSession) {
@@ -228,38 +339,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  // Persist school data snapshot whenever any dataset changes (post-hydration)
+  // Persist complete D1–D17 snapshot whenever any dataset changes (post-hydration)
   useEffect(() => {
     if (!hasHydratedRef.current) return;
     const snapshot: PersistedSchoolData = {
       version: CURRENT_SCHEMA_VERSION,
-      academicYears,
       students: rawStudents,
       teachers,
-      academicStaff,
-      classes,
       subjects,
-      scores,
-      attendance,
-      conductLogs,
+      academicYears,
+      gradeLevels,
+      classes,
+      homeroomAssignments,
+      teachingAssignments,
       timetable,
+      registrations,
+      studentStatusRecords,
+      attendance,
+      scores,
+      conductLogs,
       leaveRequests,
       notifications,
+      systemUsers,
+      academicStaff,
     };
     storageService.saveData(snapshot);
   }, [
-    academicYears,
     rawStudents,
     teachers,
-    academicStaff,
-    classes,
     subjects,
-    scores,
-    attendance,
-    conductLogs,
+    academicYears,
+    gradeLevels,
+    classes,
+    homeroomAssignments,
+    teachingAssignments,
     timetable,
+    registrations,
+    studentStatusRecords,
+    attendance,
+    scores,
+    conductLogs,
     leaveRequests,
     notifications,
+    systemUsers,
+    academicStaff,
   ]);
 
   const activeAcademicYear = useMemo(
@@ -267,7 +390,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [academicYears]
   );
 
-  // Live-computed students (GPA, rank, class size) & semester summaries
+  // Live-computed students (GPA, rank, class size) & semester summaries (D1 + D13)
   const { students, semesterSummaries } = useMemo(() => {
     const computed = recalculateStudentsAndSummaries(
       rawStudents,
@@ -284,32 +407,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const currentStudent = useMemo(() => {
     if (!currentUser || currentUser.role !== 'student') return null;
-    return students.find((s) => s.id === currentUser.linkedEntityId) ?? students[0] ?? null;
+    return (
+      students.find(
+        (s) =>
+          s.id === currentUser.linkedEntityId ||
+          normalizeLoginId(s.studentCode) === normalizeLoginId(currentUser.identifier)
+      ) ??
+      students[0] ??
+      null
+    );
   }, [currentUser, students]);
 
   const currentTeacher = useMemo(() => {
     if (!currentUser || currentUser.role !== 'teacher') return null;
-    return teachers.find((t) => t.id === currentUser.linkedEntityId) ?? teachers[0] ?? null;
+    return (
+      teachers.find(
+        (t) =>
+          t.id === currentUser.linkedEntityId ||
+          normalizeLoginId(t.teacherCode) === normalizeLoginId(currentUser.identifier)
+      ) ??
+      teachers[0] ??
+      null
+    );
   }, [currentUser, teachers]);
 
   const resetAllData = async () => {
     await storageService.clearData();
     const seed = createInitialSeedData();
-    setAcademicYears(seed.academicYears);
     setRawStudents(seed.students);
     setTeachers(seed.teachers);
-    setAcademicStaff(seed.academicStaff ?? MOCK_ACADEMIC_STAFF);
-    setClasses(seed.classes);
     setSubjects(seed.subjects);
-    setScores(seed.scores);
-    setAttendance(seed.attendance);
-    setConductLogs(seed.conductLogs);
+    setAcademicYears(seed.academicYears);
+    setGradeLevels(seed.gradeLevels);
+    setClasses(seed.classes);
+    setHomeroomAssignments(seed.homeroomAssignments);
+    setTeachingAssignments(seed.teachingAssignments);
     setTimetable(seed.timetable);
+    setRegistrations(seed.registrations);
+    setStudentStatusRecords(seed.studentStatusRecords);
+    setAttendance(seed.attendance);
+    setScores(seed.scores);
+    setConductLogs(seed.conductLogs);
     setLeaveRequests(seed.leaveRequests);
     setNotifications(seed.notifications);
+    setAcademicStaff(seed.academicStaff);
   };
 
-  // --- Unified Auth (automatic role detection from TMX / TCH / AC ID prefixes) ---
+  // --- Unified Auth (D17: TMX / TCH / AC prefix role detection) ---
   const login = (identifier: string, password: string): LoginResult => {
     const normalizedId = normalizeLoginId(identifier);
     if (!normalizedId || !password.trim()) {
@@ -328,9 +472,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     if (detected.role === 'student') {
-      const stu = students.find(
-        (s) => normalizeLoginId(s.studentCode) === normalizedId
-      );
+      const stu = students.find((s) => normalizeLoginId(s.studentCode) === normalizedId);
       if (!stu) {
         return {
           success: false,
@@ -344,13 +486,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
       const account: AuthAccount = {
-        id: `auth-${stu.id}`,
+        id: `USR-${normalizedId}`,
         role: 'student',
-        identifier: normalizeLoginId(stu.studentCode),
+        identifier: normalizedId,
         password,
         displayName: stu.fullName,
         subtitle: `ນັກຮຽນ ຫ້ອງ ${stu.className} (ຜູ້ປົກຄອງ: ${stu.parentName})`,
         linkedEntityId: stu.id,
+        isActive: stu.status === 'active',
       };
       setCurrentUser(account);
       storageService.saveSession(account);
@@ -358,9 +501,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     if (detected.role === 'teacher') {
-      const tch = teachers.find(
-        (t) => normalizeLoginId(t.teacherCode) === normalizedId
-      );
+      const tch = teachers.find((t) => normalizeLoginId(t.teacherCode) === normalizedId);
       if (!tch) {
         return {
           success: false,
@@ -374,26 +515,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
       const homeroom = classes.find((c) => c.id === tch.homeroomClassId);
+      const posPrefix = tch.position ? `${tch.position} • ` : '';
       const account: AuthAccount = {
-        id: `auth-${tch.id}`,
+        id: `USR-${normalizedId}`,
         role: 'teacher',
-        identifier: normalizeLoginId(tch.teacherCode),
+        identifier: normalizedId,
         password,
         displayName: tch.fullName,
         subtitle: homeroom
-          ? `ຄູປະຈຳຫ້ອງ ${homeroom.name} • ${tch.department}`
-          : `ພາກວິຊາ ${tch.department}`,
+          ? `${posPrefix}ຄູປະຈຳຫ້ອງ ${homeroom.name} • ${tch.department}`
+          : `${posPrefix}ພາກວິຊາ ${tch.department}`,
         linkedEntityId: tch.id,
+        isActive: true,
       };
       setCurrentUser(account);
       storageService.saveSession(account);
       return { success: true, account };
     }
 
-    // detected.role === 'admin' (AC prefix -> Academic Staff / Admin)
-    const staff = academicStaff.find(
-      (a) => normalizeLoginId(a.staffCode) === normalizedId
-    );
+    // detected.role === 'admin' (AC prefix -> Academic Staff)
+    const staff = academicStaff.find((a) => normalizeLoginId(a.staffCode) === normalizedId);
     if (staff) {
       if ((staff.password ?? '123456') !== password) {
         return {
@@ -402,13 +543,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
       const account: AuthAccount = {
-        id: `auth-${staff.id}`,
+        id: `USR-${normalizedId}`,
         role: 'admin',
-        identifier: normalizeLoginId(staff.staffCode),
+        identifier: normalizedId,
         password,
         displayName: staff.fullName,
         subtitle: staff.position,
         linkedEntityId: staff.id,
+        isActive: true,
       };
       setCurrentUser(account);
       storageService.saveSession(account);
@@ -416,9 +558,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const fallbackAdmin = MOCK_AUTH_ACCOUNTS.find(
-      (acc) =>
-        acc.role === 'admin' &&
-        normalizeLoginId(acc.identifier) === normalizedId
+      (acc) => acc.role === 'admin' && normalizeLoginId(acc.identifier) === normalizedId
     );
     if (!fallbackAdmin) {
       return {
@@ -461,7 +601,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ).length;
   };
 
-  // --- Student Actions ---
+  // --- Student & Notification Actions (D15, D16) ---
   const submitLeaveRequest: AppContextValue['submitLeaveRequest'] = ({
     studentId,
     startDate,
@@ -471,20 +611,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const student = students.find((s) => s.id === studentId);
     if (!student) return;
 
-    const newReq: LeaveRequest = {
-      id: `lr-${Date.now()}`,
-      studentId: student.id,
-      studentName: student.fullName,
-      classId: student.classId,
-      className: student.className,
-      startDate,
-      endDate,
-      reason,
-      status: 'pending',
-      submittedAt: nowFormatted(),
-    };
-
-    setLeaveRequests((prev) => [newReq, ...prev]);
+    setLeaveRequests((prev) => {
+      const nextId = generateSequentialId(
+        'LV',
+        prev.map((r) => r.id)
+      );
+      const newReq: LeaveRequest = {
+        id: nextId,
+        studentId: student.id,
+        studentName: student.fullName,
+        classId: student.classId,
+        className: student.className,
+        startDate,
+        endDate,
+        reason,
+        status: 'pending',
+        submittedAt: nowFormatted(),
+      };
+      return [newReq, ...prev];
+    });
   };
 
   const markNotificationRead = (id: string, studentId?: string) => {
@@ -540,7 +685,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  // --- Teacher Actions ---
+  // --- Teacher Actions (D12, D13, D14, D15, D16) ---
   const saveAttendanceBatch: AppContextValue['saveAttendanceBatch'] = ({
     classId,
     subjectId,
@@ -552,7 +697,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     entries,
   }) => {
     const recorder = currentUser?.displayName ?? 'ຄູ-ອາຈານ';
-    const stamp = Date.now();
 
     setAttendance((prev) => {
       const filtered = prev.filter(
@@ -565,19 +709,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           )
       );
 
-      const created: AttendanceRecord[] = entries.map((entry, idx) => ({
-        id: `att-${stamp}-${idx}`,
-        studentId: entry.studentId,
-        classId,
-        subjectId,
-        subjectName,
-        date,
-        period,
-        hours,
-        status: entry.status,
-        note: entry.note?.trim() || undefined,
-        recordedBy: recorder,
-      }));
+      const workingIds = prev.map((r) => r.id);
+      const created: AttendanceRecord[] = entries.map((entry) => {
+        const nextId = generateSequentialId('ATT', workingIds);
+        workingIds.push(nextId);
+        return {
+          id: nextId,
+          studentId: entry.studentId,
+          classId,
+          subjectId,
+          subjectName,
+          date,
+          period,
+          hours,
+          status: entry.status,
+          note: entry.note?.trim() || undefined,
+          recordedBy: recorder,
+        };
+      });
 
       return [...created, ...filtered];
     });
@@ -585,25 +734,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (notifyUnexcused) {
       const unexcusedEntries = entries.filter((e) => e.status === 'unexcused');
       if (unexcusedEntries.length > 0) {
-        const alertNotis: NotificationItem[] = unexcusedEntries.map((entry, idx) => {
-          const stu = students.find((s) => s.id === entry.studentId);
-          return {
-            id: `noti-abs-${stamp}-${idx}`,
-            title: `ແຈ້ງເຕືອນຂາດຮຽນ: ${subjectName}`,
-            message: `${stu?.fullName ?? 'ນັກຮຽນ'} ຂາດຮຽນໂດຍບໍ່ມີເຫດຜົນ ວັນທີ ${date} (${period} • ${hours} ຊົ່ວໂມງ)${
-              entry.note?.trim() ? ` — ${entry.note.trim()}` : ''
-            }.`,
-            type: 'absence',
-            senderName: recorder,
-            senderRole: 'teacher',
-            targetType: 'student',
-            targetId: entry.studentId,
-            createdAt: nowFormatted(),
-            isRead: false,
-            readBy: [],
-          };
+        setNotifications((prev) => {
+          const workingIds = prev.map((n) => n.id);
+          const alertNotis: NotificationItem[] = unexcusedEntries.map((entry) => {
+            const stu = students.find((s) => s.id === entry.studentId);
+            const nextId = generateSequentialId('NTF', workingIds);
+            workingIds.push(nextId);
+            return {
+              id: nextId,
+              title: `ແຈ້ງເຕືອນຂາດຮຽນ: ${subjectName}`,
+              message: `${stu?.fullName ?? 'ນັກຮຽນ'} ຂາດຮຽນໂດຍບໍ່ມີເຫດຜົນ ວັນທີ ${date} (${period} • ${hours} ຊົ່ວໂມງ)${
+                entry.note?.trim() ? ` — ${entry.note.trim()}` : ''
+              }.`,
+              type: 'absence',
+              senderName: recorder,
+              senderRole: 'teacher',
+              targetType: 'student',
+              targetId: entry.studentId,
+              createdAt: nowFormatted(),
+              isRead: false,
+              readBy: [],
+            };
+          });
+          return [...alertNotis, ...prev];
         });
-        setNotifications((prev) => [...alertNotis, ...prev]);
       }
     }
   };
@@ -633,23 +787,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     if (targetReq) {
+      // When approved, sync excused attendance record if none exists for that student & startDate
+      if (decision === 'approved') {
+        setAttendance((prev) => {
+          const alreadyLogged = prev.some(
+            (a) => a.studentId === targetReq.studentId && a.date === targetReq.startDate
+          );
+          if (alreadyLogged) return prev;
+          const defaultSub = subjects[0];
+          const nextAttId = generateSequentialId(
+            'ATT',
+            prev.map((a) => a.id)
+          );
+          const excusedRec: AttendanceRecord = {
+            id: nextAttId,
+            studentId: targetReq.studentId,
+            classId: targetReq.classId,
+            subjectId: defaultSub?.id ?? 'SUB01',
+            subjectName: defaultSub?.name ?? 'ລາພັກຕາມໃບຄຳຮ້ອງ',
+            date: targetReq.startDate,
+            period: 'ຊົ່ວໂມງ 1-2',
+            hours: 2,
+            status: 'excused',
+            note: `ລາພັກອະນຸມັດແລ້ວ: ${targetReq.reason}`,
+            recordedBy: reviewer,
+          };
+          return [excusedRec, ...prev];
+        });
+      }
+
       const statusText = decision === 'approved' ? 'ໄດ້ຮັບການອະນຸມັດ' : 'ຖືກປະຕິເສດ';
-      const noti: NotificationItem = {
-        id: `noti-${Date.now()}`,
-        title: `ຄຳຂໍລາພັກ${statusText}`,
-        message: `ຄຳຂໍລາພັກວັນທີ ${targetReq.startDate} ຂອງ ${targetReq.studentName} ${statusText}ໂດຍ ${reviewer}${
-          reviewNote?.trim() ? ` (${reviewNote.trim()})` : ''
-        }.`,
-        type: 'leave',
-        senderName: reviewer,
-        senderRole: 'teacher',
-        targetType: 'student',
-        targetId: targetReq.studentId,
-        createdAt: nowFormatted(),
-        isRead: false,
-        readBy: [],
-      };
-      setNotifications((prev) => [noti, ...prev]);
+      setNotifications((prev) => {
+        const nextId = generateSequentialId(
+          'NTF',
+          prev.map((n) => n.id)
+        );
+        const noti: NotificationItem = {
+          id: nextId,
+          title: `ຄຳຂໍລາພັກ${statusText}`,
+          message: `ຄຳຂໍລາພັກວັນທີ ${targetReq.startDate} ຂອງ ${targetReq.studentName} ${statusText}ໂດຍ ${reviewer}${
+            reviewNote?.trim() ? ` (${reviewNote.trim()})` : ''
+          }.`,
+          type: 'leave',
+          senderName: reviewer,
+          senderRole: 'teacher',
+          targetType: 'student',
+          targetId: targetReq.studentId,
+          createdAt: nowFormatted(),
+          isRead: false,
+          readBy: [],
+        };
+        return [noti, ...prev];
+      });
     }
   };
 
@@ -680,9 +869,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
         return updated;
       }
+      const nextId = generateSequentialId(
+        'SCR',
+        prev.map((s) => s.id)
+      );
       return [
         {
-          id: `sc-${Date.now()}`,
+          id: nextId,
           studentId,
           subjectId,
           subjectName,
@@ -705,17 +898,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     notifyStudent = true,
   }) => {
     const recorder = currentUser?.displayName ?? 'ຄູ-ອາຈານ';
-    const stamp = Date.now();
-    const log: ConductLog = {
-      id: `con-${stamp}`,
-      studentId,
-      date: todayISO(),
-      pointsChange,
-      reason,
-      recordedBy: recorder,
-      category: pointsChange >= 0 ? 'positive' : 'negative',
-    };
-    setConductLogs((prev) => [log, ...prev]);
+    setConductLogs((prev) => {
+      const nextId = generateSequentialId(
+        'CON',
+        prev.map((c) => c.id)
+      );
+      const log: ConductLog = {
+        id: nextId,
+        studentId,
+        date: todayISO(),
+        pointsChange,
+        reason,
+        recordedBy: recorder,
+        category: pointsChange >= 0 ? 'positive' : 'negative',
+      };
+      return [log, ...prev];
+    });
+
     setRawStudents((prev) =>
       prev.map((s) =>
         s.id === studentId
@@ -727,20 +926,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (notifyStudent) {
       const stu = students.find((s) => s.id === studentId);
       const label = pointsChange >= 0 ? `ບວກ +${pointsChange}` : `ຫັກ ${pointsChange}`;
-      const noti: NotificationItem = {
-        id: `noti-con-${stamp}`,
-        title: `ອັບເດດຄະແນນຄຸນສົມບັດ (${label} ຄະແນນ)`,
-        message: `${stu?.fullName ?? 'ນັກຮຽນ'}: ${reason} (ບັນທຶກໂດຍ ${recorder}).`,
-        type: 'conduct',
-        senderName: recorder,
-        senderRole: 'teacher',
-        targetType: 'student',
-        targetId: studentId,
-        createdAt: nowFormatted(),
-        isRead: false,
-        readBy: [],
-      };
-      setNotifications((prev) => [noti, ...prev]);
+      setNotifications((prev) => {
+        const nextId = generateSequentialId(
+          'NTF',
+          prev.map((n) => n.id)
+        );
+        const noti: NotificationItem = {
+          id: nextId,
+          title: `ອັບເດດຄະແນນຄຸນສົມບັດ (${label} ຄະແນນ)`,
+          message: `${stu?.fullName ?? 'ນັກຮຽນ'}: ${reason} (ບັນທຶກໂດຍ ${recorder}).`,
+          type: 'conduct',
+          senderName: recorder,
+          senderRole: 'teacher',
+          targetType: 'student',
+          targetId: studentId,
+          createdAt: nowFormatted(),
+          isRead: false,
+          readBy: [],
+        };
+        return [noti, ...prev];
+      });
     }
   };
 
@@ -751,35 +956,203 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     targetType,
     targetId,
   }) => {
-    const newNoti: NotificationItem = {
-      id: `noti-${Date.now()}`,
-      title,
-      message,
-      type,
-      senderName: currentUser?.displayName ?? 'ໂຮງຮຽນ ມ.ສ ຕານມີໄຊ',
-      senderRole: currentUser?.role === 'admin' ? 'admin' : 'teacher',
-      targetType,
-      targetId,
-      createdAt: nowFormatted(),
-      isRead: false,
-      readBy: [],
-    };
-    setNotifications((prev) => [newNoti, ...prev]);
+    setNotifications((prev) => {
+      const nextId = generateSequentialId(
+        'NTF',
+        prev.map((n) => n.id)
+      );
+      const newNoti: NotificationItem = {
+        id: nextId,
+        title,
+        message,
+        type,
+        senderName: currentUser?.displayName ?? 'ໂຮງຮຽນ ມ.ສ ຕານມີໄຊ',
+        senderRole: currentUser?.role === 'admin' ? 'admin' : 'teacher',
+        targetType,
+        targetId,
+        createdAt: nowFormatted(),
+        isRead: false,
+        readBy: [],
+      };
+      return [newNoti, ...prev];
+    });
   };
 
-  // --- Academic Year Management ---
+  // --- D1: Students CRUD (auto-syncs D10 Registration, D11 Status, D17 SystemUser) ---
+  const addStudent = (student: Omit<Student, 'id'>) => {
+    const actor = currentUser
+      ? `${currentUser.displayName} (${currentUser.identifier})`
+      : 'ພະແນກວິຊາການ';
+
+    const code = student.studentCode?.trim()
+      ? normalizeLoginId(student.studentCode)
+      : generateNextSequentialCode(
+          'student',
+          rawStudents.map((s) => s.studentCode)
+        );
+
+    const created: Student = {
+      ...student,
+      id: code,
+      studentCode: code,
+      password: student.password ?? '123456',
+      address: formatLaoAddress(
+        student.village,
+        student.district,
+        student.province,
+        student.address
+      ),
+    };
+
+    setRawStudents((prev) => [created, ...prev]);
+
+    // Sync D10 initial registration
+    setRegistrations((prev) => {
+      const nextRegId = generateSequentialId(
+        'REG',
+        prev.map((r) => r.id)
+      );
+      const reg: StudentRegistration = {
+        id: nextRegId,
+        studentId: created.id,
+        studentCode: created.studentCode,
+        studentName: created.fullName,
+        classId: created.classId,
+        className: created.className,
+        gradeLevel: created.gradeLevel,
+        academicYear: activeAcademicYear.name,
+        semester: activeAcademicYear.currentSemester,
+        registrationType: 'new',
+        registeredAt: todayISO(),
+        recordedBy: actor,
+      };
+      return [reg, ...prev];
+    });
+
+    // Sync D11 initial student status record
+    setStudentStatusRecords((prev) => {
+      const nextStsId = generateSequentialId(
+        'STS',
+        prev.map((s) => s.id)
+      );
+      const rec: StudentStatusRecord = {
+        id: nextStsId,
+        studentId: created.id,
+        studentCode: created.studentCode,
+        studentName: created.fullName,
+        className: created.className,
+        status: created.status,
+        academicYear: activeAcademicYear.name,
+        updatedAt: todayISO(),
+        note: 'ເພີ່ມຂໍ້ມູນນັກຮຽນໃໝ່ເຂົ້າລະບົບ',
+        updatedBy: actor,
+      };
+      return [rec, ...prev];
+    });
+  };
+
+  const updateStudent = (student: Student) => {
+    const normalized: Student = {
+      ...student,
+      studentCode: normalizeLoginId(student.studentCode),
+      address: formatLaoAddress(
+        student.village,
+        student.district,
+        student.province,
+        student.address
+      ),
+    };
+    setRawStudents((prev) => prev.map((s) => (s.id === normalized.id ? normalized : s)));
+  };
+
+  const deleteStudent = (id: string) => {
+    setRawStudents((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  // --- D2: Teachers CRUD (auto-syncs D17 SystemUser) ---
+  const addTeacher = (teacher: Omit<Teacher, 'id'>) => {
+    const code = teacher.teacherCode?.trim()
+      ? normalizeLoginId(teacher.teacherCode)
+      : generateNextSequentialCode(
+          'teacher',
+          teachers.map((t) => t.teacherCode)
+        );
+    setTeachers((prev) => [
+      {
+        ...teacher,
+        id: code,
+        teacherCode: code,
+        password: teacher.password ?? '123456',
+        position: teacher.position?.trim() || 'ຄູສອນປະຈຳວິຊາ',
+        address: formatLaoAddress(
+          teacher.village,
+          teacher.district,
+          teacher.province,
+          teacher.address
+        ),
+      },
+      ...prev,
+    ]);
+  };
+
+  const updateTeacher = (teacher: Teacher) => {
+    const normalized: Teacher = {
+      ...teacher,
+      teacherCode: normalizeLoginId(teacher.teacherCode),
+      position: teacher.position?.trim() || 'ຄູສອນປະຈຳວິຊາ',
+      address: formatLaoAddress(
+        teacher.village,
+        teacher.district,
+        teacher.province,
+        teacher.address
+      ),
+    };
+    setTeachers((prev) => prev.map((t) => (t.id === normalized.id ? normalized : t)));
+  };
+
+  const deleteTeacher = (id: string) => {
+    setTeachers((prev) => prev.filter((t) => t.id !== id));
+    setHomeroomAssignments((prev) => prev.filter((h) => h.teacherId !== id));
+    setTeachingAssignments((prev) => prev.filter((ta) => ta.teacherId !== id));
+  };
+
+  // --- D3: Subjects CRUD ---
+  const addSubject = (subject: Omit<Subject, 'id'>) => {
+    setSubjects((prev) => {
+      const nextCode = subject.code?.trim()
+        ? normalizeLoginId(subject.code)
+        : generateSequentialId(
+            'SUB',
+            prev.map((s) => s.id)
+          );
+      return [{ ...subject, id: nextCode, code: nextCode }, ...prev];
+    });
+  };
+
+  const updateSubject = (subject: Subject) => {
+    const normalized = { ...subject, code: normalizeLoginId(subject.code) };
+    setSubjects((prev) => prev.map((s) => (s.id === normalized.id ? normalized : s)));
+  };
+
+  const deleteSubject = (id: string) => {
+    setSubjects((prev) => prev.filter((s) => s.id !== id));
+    setTeachingAssignments((prev) => prev.filter((ta) => ta.subjectId !== id));
+  };
+
+  // --- D4: Academic Years CRUD ---
   const addAcademicYear: AppContextValue['addAcademicYear'] = (payload) => {
-    const newId = `ay-${Date.now()}`;
     setAcademicYears((prev) => {
+      const nextId = generateSequentialId(
+        'AY',
+        prev.map((y) => y.id)
+      );
       const base = payload.isActive ? prev.map((y) => ({ ...y, isActive: false })) : prev;
-      return [{ ...payload, id: newId }, ...base];
+      return [{ ...payload, id: nextId }, ...base];
     });
   };
 
   const setActiveAcademicYear = (id: string) => {
-    setAcademicYears((prev) =>
-      prev.map((y) => ({ ...y, isActive: y.id === id }))
-    );
+    setAcademicYears((prev) => prev.map((y) => ({ ...y, isActive: y.id === id })));
   };
 
   const toggleAcademicYearSemester = (id: string) => {
@@ -790,101 +1163,487 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  // --- Admin Master Data CRUD ---
-  const addStudent = (student: Omit<Student, 'id'>) => {
-    setRawStudents((prev) => [
-      {
-        ...student,
-        studentCode: normalizeLoginId(student.studentCode),
-        password: student.password ?? '123456',
-        id: `stu-${Date.now()}`,
-      },
-      ...prev,
-    ]);
+  const deleteAcademicYear = (id: string) => {
+    setAcademicYears((prev) => {
+      if (prev.length <= 1) return prev;
+      const filtered = prev.filter((y) => y.id !== id);
+      if (!filtered.some((y) => y.isActive) && filtered.length > 0) {
+        filtered[0] = { ...filtered[0], isActive: true };
+      }
+      return filtered;
+    });
   };
-  const updateStudent = (student: Student) => {
-    const normalized = {
-      ...student,
-      studentCode: normalizeLoginId(student.studentCode),
-    };
-    setRawStudents((prev) => prev.map((s) => (s.id === normalized.id ? normalized : s)));
+
+  // --- D5: Grade Levels CRUD ---
+  const addGradeLevel: AppContextValue['addGradeLevel'] = (payload) => {
+    setGradeLevels((prev) => {
+      const nextId = generateSequentialId(
+        'GR',
+        prev.map((g) => g.id)
+      );
+      return [...prev, { ...payload, id: nextId }].sort((a, b) => a.level - b.level);
+    });
   };
-  const deleteStudent = (id: string) => {
-    setRawStudents((prev) => prev.filter((s) => s.id !== id));
-  };
-  const updateStudentStatus = (studentId: string, status: StudentStatus) => {
-    setRawStudents((prev) =>
-      prev.map((s) => (s.id === studentId ? { ...s, status } : s))
+
+  const updateGradeLevel = (grade: GradeLevel) => {
+    setGradeLevels((prev) =>
+      prev.map((g) => (g.id === grade.id ? grade : g)).sort((a, b) => a.level - b.level)
     );
   };
+
+  const deleteGradeLevel = (id: string) => {
+    setGradeLevels((prev) => prev.filter((g) => g.id !== id));
+  };
+
+  // --- D6: Classrooms CRUD (auto-syncs D7 Homeroom) ---
+  const addClass = (schoolClass: Omit<SchoolClass, 'id'>) => {
+    const nextId = generateSequentialId(
+      'CLS',
+      classes.map((c) => c.id)
+    );
+    const matchingGrade = gradeLevels.find((g) => g.level === schoolClass.gradeLevel);
+    const created: SchoolClass = {
+      ...schoolClass,
+      id: nextId,
+      gradeLevelId: matchingGrade?.id ?? schoolClass.gradeLevelId,
+    };
+    setClasses((prev) => [created, ...prev]);
+
+    if (created.homeroomTeacherId) {
+      const tch = teachers.find((t) => t.id === created.homeroomTeacherId);
+      if (tch) {
+        setHomeroomAssignments((prev) => {
+          const hrId = generateSequentialId(
+            'HR',
+            prev.map((h) => h.id)
+          );
+          return [
+            {
+              id: hrId,
+              classId: created.id,
+              className: created.name,
+              teacherId: tch.id,
+              teacherName: tch.fullName,
+              academicYear: created.academicYear,
+              assignedAt: todayISO(),
+            },
+            ...prev.filter((h) => h.classId !== created.id),
+          ];
+        });
+        setTeachers((prev) =>
+          prev.map((t) =>
+            t.id === tch.id ? { ...t, homeroomClassId: created.id } : t
+          )
+        );
+      }
+    }
+  };
+
+  const updateClass = (schoolClass: SchoolClass) => {
+    setClasses((prev) => prev.map((c) => (c.id === schoolClass.id ? schoolClass : c)));
+    if (schoolClass.homeroomTeacherId) {
+      const tch = teachers.find((t) => t.id === schoolClass.homeroomTeacherId);
+      if (tch) {
+        setHomeroomAssignments((prev) => {
+          const existing = prev.find((h) => h.classId === schoolClass.id);
+          if (existing) {
+            return prev.map((h) =>
+              h.classId === schoolClass.id
+                ? {
+                    ...h,
+                    className: schoolClass.name,
+                    teacherId: tch.id,
+                    teacherName: tch.fullName,
+                  }
+                : h
+            );
+          }
+          const hrId = generateSequentialId(
+            'HR',
+            prev.map((h) => h.id)
+          );
+          return [
+            {
+              id: hrId,
+              classId: schoolClass.id,
+              className: schoolClass.name,
+              teacherId: tch.id,
+              teacherName: tch.fullName,
+              academicYear: schoolClass.academicYear,
+              assignedAt: todayISO(),
+            },
+            ...prev,
+          ];
+        });
+      }
+    }
+  };
+
+  const deleteClass = (id: string) => {
+    setClasses((prev) => prev.filter((c) => c.id !== id));
+    setHomeroomAssignments((prev) => prev.filter((h) => h.classId !== id));
+    setTeachingAssignments((prev) => prev.filter((ta) => ta.classId !== id));
+  };
+
+  // --- D7: Homeroom Assignments CRUD ---
+  const assignHomeroomTeacher: AppContextValue['assignHomeroomTeacher'] = ({
+    classId,
+    teacherId,
+  }) => {
+    const cls = classes.find((c) => c.id === classId);
+    const tch = teachers.find((t) => t.id === teacherId);
+    if (!cls || !tch) return;
+
+    setClasses((prev) =>
+      prev.map((c) => (c.id === classId ? { ...c, homeroomTeacherId: teacherId } : c))
+    );
+    setTeachers((prev) =>
+      prev.map((t) => {
+        if (t.id === teacherId) return { ...t, homeroomClassId: classId };
+        if (t.homeroomClassId === classId) return { ...t, homeroomClassId: undefined };
+        return t;
+      })
+    );
+    setHomeroomAssignments((prev) => {
+      const existing = prev.find((h) => h.classId === classId);
+      if (existing) {
+        return prev.map((h) =>
+          h.classId === classId
+            ? {
+                ...h,
+                className: cls.name,
+                teacherId: tch.id,
+                teacherName: tch.fullName,
+                academicYear: activeAcademicYear.name,
+                assignedAt: todayISO(),
+              }
+            : h
+        );
+      }
+      const nextId = generateSequentialId(
+        'HR',
+        prev.map((h) => h.id)
+      );
+      return [
+        {
+          id: nextId,
+          classId: cls.id,
+          className: cls.name,
+          teacherId: tch.id,
+          teacherName: tch.fullName,
+          academicYear: activeAcademicYear.name,
+          assignedAt: todayISO(),
+        },
+        ...prev,
+      ];
+    });
+  };
+
+  const deleteHomeroomAssignment = (id: string) => {
+    const target = homeroomAssignments.find((h) => h.id === id);
+    setHomeroomAssignments((prev) => prev.filter((h) => h.id !== id));
+    if (target) {
+      setClasses((prev) =>
+        prev.map((c) =>
+          c.id === target.classId ? { ...c, homeroomTeacherId: '' } : c
+        )
+      );
+      setTeachers((prev) =>
+        prev.map((t) =>
+          t.id === target.teacherId && t.homeroomClassId === target.classId
+            ? { ...t, homeroomClassId: undefined }
+            : t
+        )
+      );
+    }
+  };
+
+  // --- D8: Teaching Assignments CRUD ---
+  const addTeachingAssignment: AppContextValue['addTeachingAssignment'] = ({
+    teacherId,
+    subjectId,
+    classId,
+    weeklyHours = 3,
+  }) => {
+    const tch = teachers.find((t) => t.id === teacherId);
+    const sub = subjects.find((s) => s.id === subjectId);
+    const cls = classes.find((c) => c.id === classId);
+    if (!tch || !sub || !cls) return;
+
+    setTeachingAssignments((prev) => {
+      const duplicate = prev.find(
+        (ta) =>
+          ta.teacherId === teacherId &&
+          ta.subjectId === subjectId &&
+          ta.classId === classId &&
+          ta.academicYear === activeAcademicYear.name
+      );
+      if (duplicate) return prev;
+
+      const nextId = generateSequentialId(
+        'TA',
+        prev.map((ta) => ta.id)
+      );
+      const created: TeachingAssignment = {
+        id: nextId,
+        teacherId: tch.id,
+        teacherName: tch.fullName,
+        subjectId: sub.id,
+        subjectName: sub.name,
+        classId: cls.id,
+        className: cls.name,
+        academicYear: activeAcademicYear.name,
+        semester: activeAcademicYear.currentSemester,
+        weeklyHours,
+      };
+      return [created, ...prev];
+    });
+
+    setTeachers((prev) =>
+      prev.map((t) =>
+        t.id === teacherId
+          ? { ...t, subjectIds: Array.from(new Set([...t.subjectIds, subjectId])) }
+          : t
+      )
+    );
+    setSubjects((prev) =>
+      prev.map((s) => (s.id === subjectId ? { ...s, teacherId } : s))
+    );
+  };
+
+  const deleteTeachingAssignment = (id: string) => {
+    setTeachingAssignments((prev) => prev.filter((ta) => ta.id !== id));
+  };
+
+  // --- D9: Class Schedules CRUD ---
+  const addTimetableSlot = (slot: Omit<TimetableSlot, 'id'>) => {
+    setTimetable((prev) => {
+      const nextId = generateSequentialId(
+        'SCH',
+        prev.map((t) => t.id)
+      );
+      return [...prev, { ...slot, id: nextId }];
+    });
+  };
+
+  const deleteTimetableSlot = (id: string) => {
+    setTimetable((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  // --- D10: Registrations & Promotion ---
+  const addRegistration: AppContextValue['addRegistration'] = ({
+    studentId,
+    classId,
+    registrationType = 'new',
+  }) => {
+    const stu = rawStudents.find((s) => s.id === studentId);
+    const cls = classes.find((c) => c.id === classId);
+    if (!stu || !cls) return;
+
+    const actor = currentUser
+      ? `${currentUser.displayName} (${currentUser.identifier})`
+      : 'ພະແນກວິຊາການ';
+
+    setRawStudents((prev) =>
+      prev.map((s) =>
+        s.id === studentId
+          ? {
+              ...s,
+              classId: cls.id,
+              className: cls.name,
+              gradeLevel: cls.gradeLevel,
+              status: 'active',
+            }
+          : s
+      )
+    );
+
+    setRegistrations((prev) => {
+      const nextId = generateSequentialId(
+        'REG',
+        prev.map((r) => r.id)
+      );
+      const created: StudentRegistration = {
+        id: nextId,
+        studentId: stu.id,
+        studentCode: stu.studentCode,
+        studentName: stu.fullName,
+        classId: cls.id,
+        className: cls.name,
+        gradeLevel: cls.gradeLevel,
+        academicYear: activeAcademicYear.name,
+        semester: activeAcademicYear.currentSemester,
+        registrationType,
+        registeredAt: todayISO(),
+        recordedBy: actor,
+      };
+      return [created, ...prev];
+    });
+  };
+
   const promoteStudents = (studentIds: string[]) => {
+    const actor = currentUser
+      ? `${currentUser.displayName} (${currentUser.identifier})`
+      : 'ພະແນກວິຊາການ';
+
+    const promotedEntries: {
+      stu: Student;
+      nextGrade: number;
+      nextClassId: string;
+      nextClassName: string;
+    }[] = [];
+    const graduatedEntries: Student[] = [];
+
     setRawStudents((prev) =>
       prev.map((s) => {
         if (!studentIds.includes(s.id) || s.status !== 'active') return s;
         if (s.gradeLevel >= 7) {
+          graduatedEntries.push(s);
           return { ...s, status: 'graduated' };
         }
         const nextGrade = s.gradeLevel + 1;
         const section = s.className.split('/')[1] ?? '1';
         const nextClassName = `ມ.${nextGrade}/${section}`;
-        const matchingClass = classes.find((c) => c.name === nextClassName);
+        const matchingClass =
+          classes.find((c) => c.name === nextClassName) ??
+          classes.find((c) => c.gradeLevel === nextGrade);
+        const resolvedClassId = matchingClass ? matchingClass.id : s.classId;
+        const resolvedClassName = matchingClass ? matchingClass.name : nextClassName;
+
+        promotedEntries.push({
+          stu: s,
+          nextGrade,
+          nextClassId: resolvedClassId,
+          nextClassName: resolvedClassName,
+        });
+
         return {
           ...s,
           gradeLevel: nextGrade,
-          className: nextClassName,
-          classId: matchingClass ? matchingClass.id : s.classId,
+          className: resolvedClassName,
+          classId: resolvedClassId,
         };
       })
     );
+
+    if (promotedEntries.length > 0) {
+      setRegistrations((prev) => {
+        const workingIds = prev.map((r) => r.id);
+        const newRegs: StudentRegistration[] = promotedEntries.map((item) => {
+          const nextId = generateSequentialId('REG', workingIds);
+          workingIds.push(nextId);
+          return {
+            id: nextId,
+            studentId: item.stu.id,
+            studentCode: item.stu.studentCode,
+            studentName: item.stu.fullName,
+            classId: item.nextClassId,
+            className: item.nextClassName,
+            gradeLevel: item.nextGrade,
+            academicYear: activeAcademicYear.name,
+            semester: activeAcademicYear.currentSemester,
+            registrationType: 'promoted',
+            registeredAt: todayISO(),
+            recordedBy: actor,
+          };
+        });
+        return [...newRegs, ...prev];
+      });
+    }
+
+    if (graduatedEntries.length > 0) {
+      setStudentStatusRecords((prev) => {
+        const workingIds = prev.map((r) => r.id);
+        const newStatuses: StudentStatusRecord[] = graduatedEntries.map((stu) => {
+          const nextId = generateSequentialId('STS', workingIds);
+          workingIds.push(nextId);
+          return {
+            id: nextId,
+            studentId: stu.id,
+            studentCode: stu.studentCode,
+            studentName: stu.fullName,
+            className: stu.className,
+            status: 'graduated',
+            academicYear: activeAcademicYear.name,
+            updatedAt: todayISO(),
+            note: 'ຈົບການສຶກສາຊັ້ນ ມ.7 ຕາມການເລື່ອນຊັ້ນປະຈຳປີ',
+            updatedBy: actor,
+          };
+        });
+        return [...newStatuses, ...prev];
+      });
+    }
   };
 
-  const addTeacher = (teacher: Omit<Teacher, 'id'>) => {
-    setTeachers((prev) => [
+  // --- D11: Student Statuses ---
+  const updateStudentStatus = (studentId: string, status: StudentStatus, note?: string) => {
+    const stu = rawStudents.find((s) => s.id === studentId);
+    if (!stu) return;
+
+    const actor = currentUser
+      ? `${currentUser.displayName} (${currentUser.identifier})`
+      : 'ພະແນກວິຊາການ';
+
+    setRawStudents((prev) =>
+      prev.map((s) => (s.id === studentId ? { ...s, status } : s))
+    );
+
+    setStudentStatusRecords((prev) => {
+      const nextId = generateSequentialId(
+        'STS',
+        prev.map((r) => r.id)
+      );
+      const statusLabelMap: Record<StudentStatus, string> = {
+        active: 'ກັບມາຮຽນປົກກະຕິ',
+        transferred: 'ຍ້າຍໂຮງຮຽນ',
+        graduated: 'ຈົບການສຶກສາ',
+        dropped: 'ອອກຮຽນ',
+      };
+      const record: StudentStatusRecord = {
+        id: nextId,
+        studentId: stu.id,
+        studentCode: stu.studentCode,
+        studentName: stu.fullName,
+        className: stu.className,
+        status,
+        academicYear: activeAcademicYear.name,
+        updatedAt: todayISO(),
+        note: note?.trim() || statusLabelMap[status],
+        updatedBy: actor,
+      };
+      return [record, ...prev];
+    });
+  };
+
+  // --- D17: Academic Staff (AC01, AC02, AC03...) ---
+  const addAcademicStaff = (payload: Omit<AcademicStaff, 'id'>) => {
+    const code = payload.staffCode?.trim()
+      ? normalizeLoginId(payload.staffCode)
+      : generateNextSequentialCode(
+          'admin',
+          academicStaff.map((a) => a.staffCode)
+        );
+    setAcademicStaff((prev) => [
       {
-        ...teacher,
-        teacherCode: normalizeLoginId(teacher.teacherCode),
-        password: teacher.password ?? '123456',
-        id: `tch-${Date.now()}`,
+        ...payload,
+        id: code,
+        staffCode: code,
+        password: payload.password ?? '123456',
       },
       ...prev,
     ]);
   };
-  const updateTeacher = (teacher: Teacher) => {
-    const normalized = {
-      ...teacher,
-      teacherCode: normalizeLoginId(teacher.teacherCode),
+
+  const updateAcademicStaff = (staff: AcademicStaff) => {
+    const normalized: AcademicStaff = {
+      ...staff,
+      staffCode: normalizeLoginId(staff.staffCode),
     };
-    setTeachers((prev) => prev.map((t) => (t.id === normalized.id ? normalized : t)));
-  };
-  const deleteTeacher = (id: string) => {
-    setTeachers((prev) => prev.filter((t) => t.id !== id));
+    setAcademicStaff((prev) => prev.map((a) => (a.id === normalized.id ? normalized : a)));
   };
 
-  const addClass = (schoolClass: Omit<SchoolClass, 'id'>) => {
-    setClasses((prev) => [{ ...schoolClass, id: `cls-${Date.now()}` }, ...prev]);
-  };
-  const updateClass = (schoolClass: SchoolClass) => {
-    setClasses((prev) => prev.map((c) => (c.id === schoolClass.id ? schoolClass : c)));
-  };
-  const deleteClass = (id: string) => {
-    setClasses((prev) => prev.filter((c) => c.id !== id));
-  };
-
-  const addSubject = (subject: Omit<Subject, 'id'>) => {
-    setSubjects((prev) => [{ ...subject, id: `sub-${Date.now()}` }, ...prev]);
-  };
-  const updateSubject = (subject: Subject) => {
-    setSubjects((prev) => prev.map((s) => (s.id === subject.id ? subject : s)));
-  };
-  const deleteSubject = (id: string) => {
-    setSubjects((prev) => prev.filter((s) => s.id !== id));
-  };
-
-  const addTimetableSlot = (slot: Omit<TimetableSlot, 'id'>) => {
-    setTimetable((prev) => [...prev, { ...slot, id: `tt-${Date.now()}` }]);
-  };
-  const deleteTimetableSlot = (id: string) => {
-    setTimetable((prev) => prev.filter((t) => t.id !== id));
+  const deleteAcademicStaff = (id: string) => {
+    setAcademicStaff((prev) => (prev.length <= 1 ? prev : prev.filter((a) => a.id !== id)));
   };
 
   return (
@@ -897,23 +1656,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentTeacher,
         login,
         logout,
-        academicYears,
-        activeAcademicYear,
-        addAcademicYear,
-        setActiveAcademicYear,
-        toggleAcademicYearSemester,
         students,
         teachers,
-        academicStaff,
-        classes,
         subjects,
+        academicYears,
+        activeAcademicYear,
+        gradeLevels,
+        classes,
+        homeroomAssignments,
+        teachingAssignments,
+        timetable,
+        registrations,
+        studentStatusRecords,
+        attendance,
         scores,
         semesterSummaries,
-        attendance,
         conductLogs,
-        timetable,
         leaveRequests,
         notifications,
+        systemUsers,
+        academicStaff,
         getStudentAbsenceSummary,
         getStudentNotifications,
         getUnreadNotificationCount,
@@ -931,19 +1693,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addStudent,
         updateStudent,
         deleteStudent,
-        updateStudentStatus,
-        promoteStudents,
         addTeacher,
         updateTeacher,
         deleteTeacher,
-        addClass,
-        updateClass,
-        deleteClass,
         addSubject,
         updateSubject,
         deleteSubject,
+        addAcademicYear,
+        setActiveAcademicYear,
+        toggleAcademicYearSemester,
+        deleteAcademicYear,
+        addGradeLevel,
+        updateGradeLevel,
+        deleteGradeLevel,
+        addClass,
+        updateClass,
+        deleteClass,
+        assignHomeroomTeacher,
+        deleteHomeroomAssignment,
+        addTeachingAssignment,
+        deleteTeachingAssignment,
         addTimetableSlot,
         deleteTimetableSlot,
+        addRegistration,
+        promoteStudents,
+        updateStudentStatus,
+        addAcademicStaff,
+        updateAcademicStaff,
+        deleteAcademicStaff,
       }}
     >
       {children}

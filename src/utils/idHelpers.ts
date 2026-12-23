@@ -1,10 +1,10 @@
 import { UserRole } from '../types';
 
 /**
- * Standardized ID Prefixes for Tanmixay Secondary School (ມ.ສ ຕານມີໄຊ)
+ * Standardized User ID Prefixes for Tanmixay Secondary School (ມ.ສ ຕານມີໄຊ)
  * - TMX + sequential digits (e.g. TMX01, TMX02...) -> Student / Parent
  * - TCH + sequential digits (e.g. TCH01, TCH02...) -> Teacher
- * - AC  + sequential digits (e.g. AC01, AC02...)   -> Academic Staff / Admin (ວິຊາການ)
+ * - AC  + sequential digits (e.g. AC01, AC02...)   -> Academic / Admin Staff (ວິຊາການ)
  */
 export const ID_PREFIXES: Record<UserRole, string> = {
   student: 'TMX',
@@ -25,7 +25,7 @@ export interface RoleDetectionResult {
 }
 
 /**
- * Normalizes a raw user ID input by trimming whitespace and uppercasing.
+ * Normalizes a raw ID input by trimming whitespace and uppercasing.
  */
 export function normalizeLoginId(rawInput: string): string {
   return rawInput.trim().toUpperCase();
@@ -55,7 +55,6 @@ export function detectRoleFromId(rawInput: string): RoleDetectionResult {
     }
   }
 
-  // Check if starts with a known prefix (TMX, TCH, AC) but lacks valid sequential numbers
   const startsWithKnownPrefix = ROLE_ID_PATTERNS.some((entry) =>
     normalizedId.startsWith(entry.prefix)
   );
@@ -84,19 +83,20 @@ export function isValidRoleCode(role: UserRole, rawCode: string): boolean {
 }
 
 /**
- * Generates the next sequential ID for a role (e.g., TMX11, TCH05, AC03),
- * zero-padded to at least 2 digits.
+ * Generic sequential ID generator for all D1–D17 data stores (e.g., SUB01, AY01, GR01, CLS01, HR01, TA01, SCH01, REG01, STS01).
  */
-export function generateNextSequentialCode(
-  role: UserRole,
-  existingCodes: string[]
+export function generateSequentialId(
+  prefix: string,
+  existingIds: string[],
+  minDigits = 2
 ): string {
-  const prefix = ID_PREFIXES[role];
-  const matcher = new RegExp(`^${prefix}(\\d+)$`, 'i');
+  const cleanPrefix = prefix.trim().toUpperCase();
+  const escapedPrefix = cleanPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matcher = new RegExp(`^${escapedPrefix}(\\d+)$`, 'i');
 
   let maxNumber = 0;
-  for (const code of existingCodes) {
-    const match = normalizeLoginId(code).match(matcher);
+  for (const id of existingIds) {
+    const match = normalizeLoginId(id).match(matcher);
     if (match) {
       const parsed = parseInt(match[1], 10);
       if (!Number.isNaN(parsed) && parsed > maxNumber) {
@@ -105,5 +105,15 @@ export function generateNextSequentialCode(
     }
   }
 
-  return `${prefix}${String(maxNumber + 1).padStart(2, '0')}`;
+  return `${cleanPrefix}${String(maxNumber + 1).padStart(minDigits, '0')}`;
+}
+
+/**
+ * Generates the next sequential ID for a user role (e.g., TMX11, TCH05, AC03).
+ */
+export function generateNextSequentialCode(
+  role: UserRole,
+  existingCodes: string[]
+): string {
+  return generateSequentialId(ID_PREFIXES[role], existingCodes, 2);
 }

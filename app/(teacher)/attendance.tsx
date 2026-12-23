@@ -41,8 +41,8 @@ export default function TeacherAttendanceScreen() {
     logout,
   } = useApp();
 
-  const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? 'cls-5-1');
-  const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0]?.id ?? 'sub-math');
+  const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? 'CLS01');
+  const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0]?.id ?? 'SUB01');
   const [selectedPeriodIdx, setSelectedPeriodIdx] = useState(0);
   const [date, setDate] = useState(todayISO());
   const [notifyUnexcused, setNotifyUnexcused] = useState(true);

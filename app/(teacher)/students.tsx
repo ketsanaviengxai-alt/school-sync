@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { BellRing, MapPin, Phone, Search, User, Users } from 'lucide-react-native';
 import { Badge, Card, EmptyState, ScreenHeader } from '../../src/components/ui';
 import { useApp } from '../../src/context/AppContext';
+import { formatLaoAddress } from '../../src/services/schoolCalculations';
 import { Colors, Fonts, Radius, Spacing } from '../../src/theme/theme';
 import { showAlert } from '../../src/utils/alerts';
 
@@ -32,7 +33,10 @@ export default function TeacherStudentDirectoryScreen() {
         s.fullName.toLowerCase().includes(q) ||
         s.studentCode.toLowerCase().includes(q) ||
         s.parentName.toLowerCase().includes(q) ||
-        s.parentPhone.toLowerCase().includes(q);
+        s.parentPhone.toLowerCase().includes(q) ||
+        s.village?.toLowerCase().includes(q) ||
+        s.district?.toLowerCase().includes(q) ||
+        s.province?.toLowerCase().includes(q);
       return matchClass && matchSearch;
     });
   }, [students, selectedClassId, searchQuery]);
@@ -153,8 +157,8 @@ export default function TeacherStudentDirectoryScreen() {
                   </View>
                   <View style={styles.infoLine}>
                     <MapPin size={13} color={Colors.textMuted} />
-                    <Text style={styles.addressText} numberOfLines={1}>
-                      {stu.address}
+                    <Text style={styles.addressText}>
+                      {formatLaoAddress(stu.village, stu.district, stu.province, stu.address)}
                     </Text>
                   </View>
                 </View>

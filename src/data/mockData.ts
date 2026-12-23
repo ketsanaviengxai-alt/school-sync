@@ -5,15 +5,21 @@ import {
   AuthAccount,
   ConductLog,
   DayOfWeek,
+  GradeLevel,
+  HomeroomAssignment,
   LeaveRequest,
   NotificationItem,
   PersistedSchoolData,
   SchoolClass,
   SemesterSummary,
   Student,
+  StudentRegistration,
+  StudentStatusRecord,
   Subject,
   SubjectScore,
+  SystemUser,
   Teacher,
+  TeachingAssignment,
   TimetableSlot,
 } from '../types';
 import { CURRENT_SCHEMA_VERSION } from '../services/storageService';
@@ -31,115 +37,7 @@ export const SCHOOL_INFO = {
 };
 
 /**
- * Academic Staff / Admin Profiles (ພະນັກງານວິຊາການ / ຜູ້ບໍລິຫານ — AC01, AC02...)
- */
-export const MOCK_ACADEMIC_STAFF: AcademicStaff[] = [
-  {
-    id: 'ac-1',
-    staffCode: 'AC01',
-    password: '123456',
-    fullName: 'ອຈ. ວິໄລພອນ ແກ້ວມະນີ',
-    position: 'ຫົວໜ້າພະແນກວິຊາການ',
-    phone: '020 5510 1101',
-    email: 'vilaiphone.k@tanmixay.edu.la',
-    avatarInitials: 'ວພ',
-  },
-  {
-    id: 'ac-2',
-    staffCode: 'AC02',
-    password: '123456',
-    fullName: 'ອຈ. ສຸລິຍາ ພົມມະຈັນ',
-    position: 'ຮອງຫົວໜ້າພະແນກວິຊາການ • ທະບຽນ-ວັດຜົນ',
-    phone: '020 5510 1102',
-    email: 'souliya.p@tanmixay.edu.la',
-    avatarInitials: 'ສຍ',
-  },
-];
-
-/**
- * Initial Seeded Demo Login Accounts (TMX01/TMX02, TCH01/TCH02, AC01/AC02)
- */
-export const MOCK_AUTH_ACCOUNTS: AuthAccount[] = [
-  {
-    id: 'auth-student-1',
-    role: 'student',
-    identifier: 'TMX01',
-    password: '123456',
-    displayName: 'ທ້າວ ສົມຊາຍ ພົມມະວົງ',
-    subtitle: 'ນັກຮຽນ ຫ້ອງ ມ.5/1 (ຜູ້ປົກຄອງ: ທ່ານ ຄຳພັນ)',
-    linkedEntityId: 'stu-1',
-  },
-  {
-    id: 'auth-student-2',
-    role: 'student',
-    identifier: 'TMX02',
-    password: '123456',
-    displayName: 'ນາງ ມະນີວັນ ສີສຸວົງ',
-    subtitle: 'ນັກຮຽນ ຫ້ອງ ມ.5/1 (ຜູ້ປົກຄອງ: ທ່ານ ນາງ ບົວຄຳ)',
-    linkedEntityId: 'stu-2',
-  },
-  {
-    id: 'auth-teacher-1',
-    role: 'teacher',
-    identifier: 'TCH01',
-    password: '123456',
-    displayName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
-    subtitle: 'ຄູປະຈຳຫ້ອງ ມ.5/1 • ພາກວິຊາ ຄະນິດສາດ',
-    linkedEntityId: 'tch-1',
-  },
-  {
-    id: 'auth-teacher-2',
-    role: 'teacher',
-    identifier: 'TCH02',
-    password: '123456',
-    displayName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ',
-    subtitle: 'ຄູປະຈຳຫ້ອງ ມ.5/2 • ພາກວິຊາ ພາສາລາວ - ວັນນະຄະດີ',
-    linkedEntityId: 'tch-2',
-  },
-  {
-    id: 'auth-admin-1',
-    role: 'admin',
-    identifier: 'AC01',
-    password: '123456',
-    displayName: 'ອຈ. ວິໄລພອນ ແກ້ວມະນີ',
-    subtitle: 'ຫົວໜ້າພະແນກວິຊາການ',
-    linkedEntityId: 'ac-1',
-  },
-  {
-    id: 'auth-admin-2',
-    role: 'admin',
-    identifier: 'AC02',
-    password: '123456',
-    displayName: 'ອຈ. ສຸລິຍາ ພົມມະຈັນ',
-    subtitle: 'ຮອງຫົວໜ້າພະແນກວິຊາການ • ທະບຽນ-ວັດຜົນ',
-    linkedEntityId: 'ac-2',
-  },
-];
-
-/**
- * Academic Years (ສົກຮຽນ)
- */
-export const MOCK_ACADEMIC_YEARS: AcademicYear[] = [
-  {
-    id: 'ay-2026-2027',
-    name: '2026-2027',
-    currentSemester: 1,
-    isActive: true,
-    startDate: '2026-09-01',
-    endDate: '2027-05-31',
-  },
-  {
-    id: 'ay-2025-2026',
-    name: '2025-2026',
-    currentSemester: 2,
-    isActive: false,
-    startDate: '2025-09-01',
-    endDate: '2026-05-31',
-  },
-];
-
-/**
- * Lao Day Labels, Months, and Exam Periods
+ * Lao Day Labels, Months, and Lesson Period Options
  */
 export const DAY_LABELS: Record<DayOfWeek, { short: string; full: string }> = {
   mon: { short: 'ຈັນ', full: 'ວັນຈັນ' },
@@ -166,172 +64,18 @@ export const PERIOD_OPTIONS = [
   { label: 'ຊົ່ວໂມງ 5', hours: 1 },
 ];
 
-/**
- * Classes (ຫ້ອງຮຽນ)
- */
-export const MOCK_CLASSES: SchoolClass[] = [
-  {
-    id: 'cls-5-1',
-    name: 'ມ.5/1',
-    gradeLevel: 5,
-    academicYear: '2026-2027',
-    homeroomTeacherId: 'tch-1',
-    roomNumber: 'ອາຄານ A - 201',
-    studentCount: 6,
-  },
-  {
-    id: 'cls-5-2',
-    name: 'ມ.5/2',
-    gradeLevel: 5,
-    academicYear: '2026-2027',
-    homeroomTeacherId: 'tch-2',
-    roomNumber: 'ອາຄານ A - 202',
-    studentCount: 2,
-  },
-  {
-    id: 'cls-6-1',
-    name: 'ມ.6/1',
-    gradeLevel: 6,
-    academicYear: '2026-2027',
-    homeroomTeacherId: 'tch-3',
-    roomNumber: 'ອາຄານ B - 301',
-    studentCount: 1,
-  },
-  {
-    id: 'cls-7-1',
-    name: 'ມ.7/1',
-    gradeLevel: 7,
-    academicYear: '2026-2027',
-    homeroomTeacherId: 'tch-4',
-    roomNumber: 'ອາຄານ B - 401',
-    studentCount: 1,
-  },
-];
-
-/**
- * Teachers (ຄູ-ອາຈານ — TCH01, TCH02...)
- */
-export const MOCK_TEACHERS: Teacher[] = [
-  {
-    id: 'tch-1',
-    teacherCode: 'TCH01',
-    password: '123456',
-    fullName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
-    gender: 'male',
-    phone: '020 5541 2201',
-    email: 'bounmy.x@tanmixay.edu.la',
-    department: 'ຄະນິດສາດ',
-    subjectIds: ['sub-math', 'sub-phys'],
-    homeroomClassId: 'cls-5-1',
-    avatarInitials: 'ບມ',
-  },
-  {
-    id: 'tch-2',
-    teacherCode: 'TCH02',
-    password: '123456',
-    fullName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ',
-    gender: 'female',
-    phone: '020 5562 8830',
-    email: 'chansamone.p@tanmixay.edu.la',
-    department: 'ພາສາລາວ - ວັນນະຄະດີ',
-    subjectIds: ['sub-lao'],
-    homeroomClassId: 'cls-5-2',
-    avatarInitials: 'ຈສ',
-  },
-  {
-    id: 'tch-3',
-    teacherCode: 'TCH03',
-    password: '123456',
-    fullName: 'ອຈ. ສົມພອນ ວົງສາ',
-    gender: 'male',
-    phone: '020 5590 4412',
-    email: 'somphone.v@tanmixay.edu.la',
-    department: 'ວິທະຍາສາດທຳມະຊາດ',
-    subjectIds: ['sub-chem', 'sub-bio'],
-    homeroomClassId: 'cls-6-1',
-    avatarInitials: 'ສພ',
-  },
-  {
-    id: 'tch-4',
-    teacherCode: 'TCH04',
-    password: '123456',
-    fullName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ',
-    gender: 'female',
-    phone: '020 5511 9076',
-    email: 'keota.s@tanmixay.edu.la',
-    department: 'ພາສາຕ່າງປະເທດ',
-    subjectIds: ['sub-eng', 'sub-ict'],
-    homeroomClassId: 'cls-7-1',
-    avatarInitials: 'ກຕ',
-  },
-];
-
-/**
- * Subjects (ວິຊາຮຽນ)
- */
-export const MOCK_SUBJECTS: Subject[] = [
-  {
-    id: 'sub-math',
-    code: 'MATH-501',
-    name: 'ຄະນິດສາດ',
-    credits: 4,
-    department: 'ຄະນິດສາດ',
-    teacherId: 'tch-1',
-  },
-  {
-    id: 'sub-phys',
-    code: 'PHYS-502',
-    name: 'ຟີຊິກສາດ',
-    credits: 3,
-    department: 'ວິທະຍາສາດທຳມະຊາດ',
-    teacherId: 'tch-1',
-  },
-  {
-    id: 'sub-chem',
-    code: 'CHEM-503',
-    name: 'ເຄມີສາດ',
-    credits: 3,
-    department: 'ວິທະຍາສາດທຳມະຊາດ',
-    teacherId: 'tch-3',
-  },
-  {
-    id: 'sub-lao',
-    code: 'LAO-504',
-    name: 'ພາສາລາວ - ວັນນະຄະດີ',
-    credits: 3,
-    department: 'ພາສາລາວ - ວັນນະຄະດີ',
-    teacherId: 'tch-2',
-  },
-  {
-    id: 'sub-eng',
-    code: 'ENG-505',
-    name: 'ພາສາອັງກິດ',
-    credits: 3,
-    department: 'ພາສາຕ່າງປະເທດ',
-    teacherId: 'tch-4',
-  },
-  {
-    id: 'sub-ict',
-    code: 'ICT-506',
-    name: 'ໄອຊີທີ (ຄອມພິວເຕີ)',
-    credits: 2,
-    department: 'ເຕັກໂນໂລຊີ',
-    teacherId: 'tch-4',
-  },
-];
-
-/**
- * Students (ນັກຮຽນ — TMX01, TMX02...)
- */
+// ============================================================================
+// D1: Students (ຂໍ້ມູນນັກຮຽນ — TMX01..TMX10)
+// ============================================================================
 export const MOCK_STUDENTS: Student[] = [
   {
-    id: 'stu-1',
+    id: 'TMX01',
     studentCode: 'TMX01',
     password: '123456',
     fullName: 'ທ້າວ ສົມຊາຍ ພົມມະວົງ',
     gender: 'male',
     dateOfBirth: '2011-04-15',
-    classId: 'cls-5-1',
+    classId: 'CLS01',
     className: 'ມ.5/1',
     gradeLevel: 5,
     status: 'active',
@@ -341,17 +85,20 @@ export const MOCK_STUDENTS: Student[] = [
     totalInClass: 6,
     parentName: 'ທ່ານ ຄຳພັນ ພົມມະວົງ',
     parentPhone: '020 5521 3344',
+    village: 'ຕານມີໄຊ',
+    district: 'ໄຊທານີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
     address: 'ບ້ານ ຕານມີໄຊ, ເມືອງ ໄຊທານີ, ນະຄອນຫຼວງວຽງຈັນ',
     avatarInitials: 'ສຊ',
   },
   {
-    id: 'stu-2',
+    id: 'TMX02',
     studentCode: 'TMX02',
     password: '123456',
     fullName: 'ນາງ ມະນີວັນ ສີສຸວົງ',
     gender: 'female',
     dateOfBirth: '2011-07-22',
-    classId: 'cls-5-1',
+    classId: 'CLS01',
     className: 'ມ.5/1',
     gradeLevel: 5,
     status: 'active',
@@ -361,17 +108,20 @@ export const MOCK_STUDENTS: Student[] = [
     totalInClass: 6,
     parentName: 'ທ່ານ ນາງ ບົວຄຳ ສີສຸວົງ',
     parentPhone: '020 5534 7788',
+    village: 'ດົງໂດກ',
+    district: 'ໄຊທານີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
     address: 'ບ້ານ ດົງໂດກ, ເມືອງ ໄຊທານີ, ນະຄອນຫຼວງວຽງຈັນ',
     avatarInitials: 'ມວ',
   },
   {
-    id: 'stu-3',
+    id: 'TMX03',
     studentCode: 'TMX03',
     password: '123456',
     fullName: 'ທ້າວ ພູທອນ ແສງດາລາ',
     gender: 'male',
     dateOfBirth: '2011-02-08',
-    classId: 'cls-5-1',
+    classId: 'CLS01',
     className: 'ມ.5/1',
     gradeLevel: 5,
     status: 'active',
@@ -381,17 +131,20 @@ export const MOCK_STUDENTS: Student[] = [
     totalInClass: 6,
     parentName: 'ທ່ານ ສີທອງ ແສງດາລາ',
     parentPhone: '020 5588 1290',
+    village: 'ຕານມີໄຊ',
+    district: 'ໄຊທານີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
     address: 'ບ້ານ ຕານມີໄຊ, ເມືອງ ໄຊທານີ, ນະຄອນຫຼວງວຽງຈັນ',
     avatarInitials: 'ພທ',
   },
   {
-    id: 'stu-4',
+    id: 'TMX04',
     studentCode: 'TMX04',
     password: '123456',
     fullName: 'ນາງ ສຸດາພອນ ອິນທະວົງ',
     gender: 'female',
     dateOfBirth: '2011-09-30',
-    classId: 'cls-5-1',
+    classId: 'CLS01',
     className: 'ມ.5/1',
     gradeLevel: 5,
     status: 'active',
@@ -401,17 +154,20 @@ export const MOCK_STUDENTS: Student[] = [
     totalInClass: 6,
     parentName: 'ທ່ານ ວັນໄຊ ອິນທະວົງ',
     parentPhone: '020 5545 6601',
+    village: 'ໜອງວຽງຄຳ',
+    district: 'ໄຊທານີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
     address: 'ບ້ານ ໜອງວຽງຄຳ, ເມືອງ ໄຊທານີ, ນະຄອນຫຼວງວຽງຈັນ',
     avatarInitials: 'ສພ',
   },
   {
-    id: 'stu-5',
+    id: 'TMX05',
     studentCode: 'TMX05',
     password: '123456',
     fullName: 'ທ້າວ ອານຸສອນ ລັດຕະນະ',
     gender: 'male',
     dateOfBirth: '2011-11-11',
-    classId: 'cls-5-1',
+    classId: 'CLS01',
     className: 'ມ.5/1',
     gradeLevel: 5,
     status: 'active',
@@ -421,17 +177,20 @@ export const MOCK_STUDENTS: Student[] = [
     totalInClass: 6,
     parentName: 'ທ່ານ ບຸນທັນ ລັດຕະນະ',
     parentPhone: '020 5577 0921',
+    village: 'ຊ້າງຄູ້',
+    district: 'ໄຊທານີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
     address: 'ບ້ານ ຊ້າງຄູ້, ເມືອງ ໄຊທານີ, ນະຄອນຫຼວງວຽງຈັນ',
     avatarInitials: 'ອສ',
   },
   {
-    id: 'stu-6',
+    id: 'TMX06',
     studentCode: 'TMX06',
     password: '123456',
     fullName: 'ນາງ ດາລາວັນ ຄຳພູມີ',
     gender: 'female',
     dateOfBirth: '2011-05-03',
-    classId: 'cls-5-1',
+    classId: 'CLS01',
     className: 'ມ.5/1',
     gradeLevel: 5,
     status: 'active',
@@ -441,17 +200,20 @@ export const MOCK_STUDENTS: Student[] = [
     totalInClass: 6,
     parentName: 'ທ່ານ ນາງ ແສງຈັນ ຄຳພູມີ',
     parentPhone: '020 5599 3104',
+    village: 'ໂພນຕ້ອງ',
+    district: 'ຈັນທະບູລີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
     address: 'ບ້ານ ໂພນຕ້ອງ, ເມືອງ ຈັນທະບູລີ, ນະຄອນຫຼວງວຽງຈັນ',
     avatarInitials: 'ດວ',
   },
   {
-    id: 'stu-7',
+    id: 'TMX07',
     studentCode: 'TMX07',
     password: '123456',
     fullName: 'ທ້າວ ວິລະສັກ ບຸນມາ',
     gender: 'male',
     dateOfBirth: '2011-01-19',
-    classId: 'cls-5-2',
+    classId: 'CLS02',
     className: 'ມ.5/2',
     gradeLevel: 5,
     status: 'active',
@@ -461,17 +223,20 @@ export const MOCK_STUDENTS: Student[] = [
     totalInClass: 2,
     parentName: 'ທ່ານ ຄຳສິງ ບຸນມາ',
     parentPhone: '020 5523 8871',
+    village: 'ສີໄຄ',
+    district: 'ສີໂຄດຕະບອງ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
     address: 'ບ້ານ ສີໄຄ, ເມືອງ ສີໂຄດຕະບອງ, ນະຄອນຫຼວງວຽງຈັນ',
     avatarInitials: 'ວສ',
   },
   {
-    id: 'stu-8',
+    id: 'TMX08',
     studentCode: 'TMX08',
     password: '123456',
     fullName: 'ນາງ ປານີ ວົງປະເສີດ',
     gender: 'female',
     dateOfBirth: '2011-06-27',
-    classId: 'cls-5-2',
+    classId: 'CLS02',
     className: 'ມ.5/2',
     gradeLevel: 5,
     status: 'transferred',
@@ -481,17 +246,20 @@ export const MOCK_STUDENTS: Student[] = [
     totalInClass: 2,
     parentName: 'ທ່ານ ສົມບູນ ວົງປະເສີດ',
     parentPhone: '020 5567 4512',
+    village: 'ວັດນາກ',
+    district: 'ສີສັດຕະນາກ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
     address: 'ບ້ານ ວັດນາກ, ເມືອງ ສີສັດຕະນາກ, ນະຄອນຫຼວງວຽງຈັນ',
     avatarInitials: 'ປນ',
   },
   {
-    id: 'stu-9',
+    id: 'TMX09',
     studentCode: 'TMX09',
     password: '123456',
     fullName: 'ທ້າວ ໄຊຍະສິດ ທຳມະວົງ',
     gender: 'male',
     dateOfBirth: '2010-08-14',
-    classId: 'cls-6-1',
+    classId: 'CLS03',
     className: 'ມ.6/1',
     gradeLevel: 6,
     status: 'active',
@@ -501,17 +269,20 @@ export const MOCK_STUDENTS: Student[] = [
     totalInClass: 1,
     parentName: 'ທ່ານ ພອນໄຊ ທຳມະວົງ',
     parentPhone: '020 5519 6723',
+    village: 'ຫ້ວຍຫົງ',
+    district: 'ຈັນທະບູລີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
     address: 'ບ້ານ ຫ້ວຍຫົງ, ເມືອງ ຈັນທະບູລີ, ນະຄອນຫຼວງວຽງຈັນ',
     avatarInitials: 'ຊສ',
   },
   {
-    id: 'stu-10',
+    id: 'TMX10',
     studentCode: 'TMX10',
     password: '123456',
     fullName: 'ນາງ ທິບພະຈັນ ນັນທະວົງ',
     gender: 'female',
     dateOfBirth: '2009-03-09',
-    classId: 'cls-7-1',
+    classId: 'CLS04',
     className: 'ມ.7/1',
     gradeLevel: 7,
     status: 'graduated',
@@ -521,64 +292,596 @@ export const MOCK_STUDENTS: Student[] = [
     totalInClass: 1,
     parentName: 'ທ່ານ ນາງ ວຽງຄຳ ນັນທະວົງ',
     parentPhone: '020 5540 9982',
+    village: 'ທົ່ງຂັນຄຳ',
+    district: 'ຈັນທະບູລີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
     address: 'ບ້ານ ທົ່ງຂັນຄຳ, ເມືອງ ຈັນທະບູລີ, ນະຄອນຫຼວງວຽງຈັນ',
     avatarInitials: 'ທຈ',
   },
 ];
 
-/**
- * Monthly & Exam Subject Scores (ຄະແນນປະຈຳເດືອນ & ສອບເສັງ — ລະບົບ 10 ຄະແນນ)
- */
-export const MOCK_SCORES: SubjectScore[] = [
-  // Student 1 (ທ້າວ ສົມຊາຍ) - ທັນວາ (December)
-  { id: 'sc-1', studentId: 'stu-1', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 9.0, maxScore: 10, teacherNote: 'ແກ້ບົດເຝິກຫັດໄດ້ດີຫຼາຍ' },
-  { id: 'sc-2', studentId: 'stu-1', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.5, maxScore: 10, teacherNote: 'ເຂົ້າໃຈຫຼັກການດີ' },
-  { id: 'sc-3', studentId: 'stu-1', subjectId: 'sub-chem', subjectName: 'ເຄມີສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 7.5, maxScore: 10 },
-  { id: 'sc-4', studentId: 'stu-1', subjectId: 'sub-lao', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
-  { id: 'sc-5', studentId: 'stu-1', subjectId: 'sub-eng', subjectName: 'ພາສາອັງກິດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.5, maxScore: 10, teacherNote: 'ການອ່ານ ແລະ ຂຽນກ້າວໜ້າ' },
-  { id: 'sc-6', studentId: 'stu-1', subjectId: 'sub-ict', subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 9.5, maxScore: 10, teacherNote: 'ດີເລີດ' },
-
-  // Student 1 - ສອບເສັງກາງພາກ (Midterm Exam)
-  { id: 'sc-m1', studentId: 'stu-1', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', month: 'ສອບເສັງກາງພາກ', assessmentType: 'exam', semester: 1, score: 8.5, maxScore: 10, teacherNote: 'ຜົນສອບເສັງກາງພາກດີ' },
-  { id: 'sc-m2', studentId: 'stu-1', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', month: 'ສອບເສັງກາງພາກ', assessmentType: 'exam', semester: 1, score: 8.0, maxScore: 10 },
-  { id: 'sc-m3', studentId: 'stu-1', subjectId: 'sub-eng', subjectName: 'ພາສາອັງກິດ', month: 'ສອບເສັງກາງພາກ', assessmentType: 'exam', semester: 1, score: 8.5, maxScore: 10 },
-
-  // Student 1 - ພະຈິກ (November)
-  { id: 'sc-7', studentId: 'stu-1', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 8.5, maxScore: 10 },
-  { id: 'sc-8', studentId: 'stu-1', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
-  { id: 'sc-9', studentId: 'stu-1', subjectId: 'sub-chem', subjectName: 'ເຄມີສາດ', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 7.0, maxScore: 10 },
-  { id: 'sc-10', studentId: 'stu-1', subjectId: 'sub-lao', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
-  { id: 'sc-11', studentId: 'stu-1', subjectId: 'sub-eng', subjectName: 'ພາສາອັງກິດ', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
-  { id: 'sc-12', studentId: 'stu-1', subjectId: 'sub-ict', subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 9.0, maxScore: 10 },
-
-  // Student 1 - ຕຸລາ (October)
-  { id: 'sc-13', studentId: 'stu-1', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
-  { id: 'sc-14', studentId: 'stu-1', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 7.5, maxScore: 10 },
-  { id: 'sc-15', studentId: 'stu-1', subjectId: 'sub-chem', subjectName: 'ເຄມີສາດ', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 7.5, maxScore: 10 },
-  { id: 'sc-16', studentId: 'stu-1', subjectId: 'sub-lao', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 8.5, maxScore: 10 },
-  { id: 'sc-17', studentId: 'stu-1', subjectId: 'sub-eng', subjectName: 'ພາສາອັງກິດ', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
-  { id: 'sc-18', studentId: 'stu-1', subjectId: 'sub-ict', subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 9.0, maxScore: 10 },
-
-  // Other ມ.5/1 students (for Teacher Grading & Dynamic Ranking)
-  { id: 'sc-19', studentId: 'stu-2', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 9.5, maxScore: 10, teacherNote: 'ເກັ່ງຫຼາຍ' },
-  { id: 'sc-20', studentId: 'stu-3', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 7.0, maxScore: 10 },
-  { id: 'sc-21', studentId: 'stu-4', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.5, maxScore: 10 },
-  { id: 'sc-22', studentId: 'stu-5', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 5.5, maxScore: 10, teacherNote: 'ຄວນທົບທວນບົດຮຽນເພີ່ມເຕີມ' },
-  { id: 'sc-23', studentId: 'stu-6', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
-  { id: 'sc-24', studentId: 'stu-2', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 9.0, maxScore: 10 },
-  { id: 'sc-25', studentId: 'stu-3', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 7.5, maxScore: 10 },
-  { id: 'sc-26', studentId: 'stu-4', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
-  { id: 'sc-27', studentId: 'stu-5', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 6.0, maxScore: 10 },
-  { id: 'sc-28', studentId: 'stu-6', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 7.5, maxScore: 10 },
+// ============================================================================
+// D2: Teachers (ຂໍ້ມູນຄູ-ອາຈານ — TCH01..TCH04)
+// ============================================================================
+export const MOCK_TEACHERS: Teacher[] = [
+  {
+    id: 'TCH01',
+    teacherCode: 'TCH01',
+    password: '123456',
+    fullName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
+    gender: 'male',
+    position: 'ຫົວໜ້າຈຸງານຄະນິດສາດ',
+    phone: '020 5541 2201',
+    email: 'bounmy.x@tanmixay.edu.la',
+    department: 'ຄະນິດສາດ',
+    village: 'ຕານມີໄຊ',
+    district: 'ໄຊທານີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
+    address: 'ບ້ານ ຕານມີໄຊ, ເມືອງ ໄຊທານີ, ນະຄອນຫຼວງວຽງຈັນ',
+    subjectIds: ['SUB01', 'SUB02'],
+    homeroomClassId: 'CLS01',
+    avatarInitials: 'ບມ',
+  },
+  {
+    id: 'TCH02',
+    teacherCode: 'TCH02',
+    password: '123456',
+    fullName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ',
+    gender: 'female',
+    position: 'ຄູສອນປະຈຳວິຊາ',
+    phone: '020 5562 8830',
+    email: 'chansamone.p@tanmixay.edu.la',
+    department: 'ພາສາລາວ - ວັນນະຄະດີ',
+    village: 'ດົງໂດກ',
+    district: 'ໄຊທານີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
+    address: 'ບ້ານ ດົງໂດກ, ເມືອງ ໄຊທານີ, ນະຄອນຫຼວງວຽງຈັນ',
+    subjectIds: ['SUB04'],
+    homeroomClassId: 'CLS02',
+    avatarInitials: 'ຈສ',
+  },
+  {
+    id: 'TCH03',
+    teacherCode: 'TCH03',
+    password: '123456',
+    fullName: 'ອຈ. ສົມພອນ ວົງສາ',
+    gender: 'male',
+    position: 'ຫົວໜ້າຈຸງານວິທະຍາສາດ',
+    phone: '020 5590 4412',
+    email: 'somphone.v@tanmixay.edu.la',
+    department: 'ວິທະຍາສາດທຳມະຊາດ',
+    village: 'ຄຳຮຸ່ງ',
+    district: 'ໄຊທານີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
+    address: 'ບ້ານ ຄຳຮຸ່ງ, ເມືອງ ໄຊທານີ, ນະຄອນຫຼວງວຽງຈັນ',
+    subjectIds: ['SUB03'],
+    homeroomClassId: 'CLS03',
+    avatarInitials: 'ສພ',
+  },
+  {
+    id: 'TCH04',
+    teacherCode: 'TCH04',
+    password: '123456',
+    fullName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ',
+    gender: 'female',
+    position: 'ຄູສອນປະຈຳວິຊາ',
+    phone: '020 5511 9076',
+    email: 'keota.s@tanmixay.edu.la',
+    department: 'ພາສາຕ່າງປະເທດ',
+    village: 'ໂພນສະຫວ່າງ',
+    district: 'ຈັນທະບູລີ',
+    province: 'ນະຄອນຫຼວງວຽງຈັນ',
+    address: 'ບ້ານ ໂພນສະຫວ່າງ, ເມືອງ ຈັນທະບູລີ, ນະຄອນຫຼວງວຽງຈັນ',
+    subjectIds: ['SUB05', 'SUB06'],
+    homeroomClassId: 'CLS04',
+    avatarInitials: 'ກຕ',
+  },
 ];
 
-/**
- * Historical Semester Summaries (ຜົນການຮຽນປີຜ່ານມາ)
- */
+// ============================================================================
+// D3: Subjects (ຂໍ້ມູນວິຊາຮຽນ — SUB01..SUB06)
+// ============================================================================
+export const MOCK_SUBJECTS: Subject[] = [
+  {
+    id: 'SUB01',
+    code: 'SUB01',
+    name: 'ຄະນິດສາດ',
+    credits: 4,
+    department: 'ຄະນິດສາດ',
+    teacherId: 'TCH01',
+  },
+  {
+    id: 'SUB02',
+    code: 'SUB02',
+    name: 'ຟີຊິກສາດ',
+    credits: 3,
+    department: 'ວິທະຍາສາດທຳມະຊາດ',
+    teacherId: 'TCH01',
+  },
+  {
+    id: 'SUB03',
+    code: 'SUB03',
+    name: 'ເຄມີສາດ',
+    credits: 3,
+    department: 'ວິທະຍາສາດທຳມະຊາດ',
+    teacherId: 'TCH03',
+  },
+  {
+    id: 'SUB04',
+    code: 'SUB04',
+    name: 'ພາສາລາວ - ວັນນະຄະດີ',
+    credits: 3,
+    department: 'ພາສາລາວ - ວັນນະຄະດີ',
+    teacherId: 'TCH02',
+  },
+  {
+    id: 'SUB05',
+    code: 'SUB05',
+    name: 'ພາສາອັງກິດ',
+    credits: 3,
+    department: 'ພາສາຕ່າງປະເທດ',
+    teacherId: 'TCH04',
+  },
+  {
+    id: 'SUB06',
+    code: 'SUB06',
+    name: 'ໄອຊີທີ (ຄອມພິວເຕີ)',
+    credits: 2,
+    department: 'ເຕັກໂນໂລຊີ',
+    teacherId: 'TCH04',
+  },
+];
+
+// ============================================================================
+// D4: Academic Years (ຂໍ້ມູນສົກຮຽນ — AY01..AY02)
+// ============================================================================
+export const MOCK_ACADEMIC_YEARS: AcademicYear[] = [
+  {
+    id: 'AY01',
+    name: '2026-2027',
+    currentSemester: 1,
+    isActive: true,
+    startDate: '2026-09-01',
+    endDate: '2027-05-31',
+  },
+  {
+    id: 'AY02',
+    name: '2025-2026',
+    currentSemester: 2,
+    isActive: false,
+    startDate: '2025-09-01',
+    endDate: '2026-05-31',
+  },
+];
+
+// ============================================================================
+// D5: Grade Levels (ຂໍ້ມູນຊັ້ນຮຽນ — GR01..GR07)
+// ============================================================================
+export const MOCK_GRADE_LEVELS: GradeLevel[] = [
+  { id: 'GR01', level: 1, name: 'ມ.1', description: 'ຊັ້ນມັດທະຍົມສຶກສາຕອນຕົ້ນ ປີທີ 1' },
+  { id: 'GR02', level: 2, name: 'ມ.2', description: 'ຊັ້ນມັດທະຍົມສຶກສາຕອນຕົ້ນ ປີທີ 2' },
+  { id: 'GR03', level: 3, name: 'ມ.3', description: 'ຊັ້ນມັດທະຍົມສຶກສາຕອນຕົ້ນ ປີທີ 3' },
+  { id: 'GR04', level: 4, name: 'ມ.4', description: 'ຊັ້ນມັດທະຍົມສຶກສາຕອນຕົ້ນ ປີທີ 4' },
+  { id: 'GR05', level: 5, name: 'ມ.5', description: 'ຊັ້ນມັດທະຍົມສຶກສາຕອນປາຍ ປີທີ 5' },
+  { id: 'GR06', level: 6, name: 'ມ.6', description: 'ຊັ້ນມັດທະຍົມສຶກສາຕອນປາຍ ປີທີ 6' },
+  { id: 'GR07', level: 7, name: 'ມ.7', description: 'ຊັ້ນມັດທະຍົມສຶກສາຕອນປາຍ ປີທີ 7' },
+];
+
+// ============================================================================
+// D6: Classrooms (ຂໍ້ມູນຫ້ອງຮຽນ — CLS01..CLS04)
+// ============================================================================
+export const MOCK_CLASSES: SchoolClass[] = [
+  {
+    id: 'CLS01',
+    name: 'ມ.5/1',
+    gradeLevelId: 'GR05',
+    gradeLevel: 5,
+    academicYear: '2026-2027',
+    homeroomTeacherId: 'TCH01',
+    roomNumber: 'ຫ້ອງ 201',
+    studentCount: 6,
+  },
+  {
+    id: 'CLS02',
+    name: 'ມ.5/2',
+    gradeLevelId: 'GR05',
+    gradeLevel: 5,
+    academicYear: '2026-2027',
+    homeroomTeacherId: 'TCH02',
+    roomNumber: 'ຫ້ອງ 202',
+    studentCount: 2,
+  },
+  {
+    id: 'CLS03',
+    name: 'ມ.6/1',
+    gradeLevelId: 'GR06',
+    gradeLevel: 6,
+    academicYear: '2026-2027',
+    homeroomTeacherId: 'TCH03',
+    roomNumber: 'ຫ້ອງ 301',
+    studentCount: 1,
+  },
+  {
+    id: 'CLS04',
+    name: 'ມ.7/1',
+    gradeLevelId: 'GR07',
+    gradeLevel: 7,
+    academicYear: '2026-2027',
+    homeroomTeacherId: 'TCH04',
+    roomNumber: 'ຫ້ອງ 401',
+    studentCount: 1,
+  },
+];
+
+// ============================================================================
+// D7: Homeroom Teachers (ຂໍ້ມູນຄູປະຈຳຫ້ອງ — HR01..HR04)
+// ============================================================================
+export const MOCK_HOMEROOM_ASSIGNMENTS: HomeroomAssignment[] = [
+  {
+    id: 'HR01',
+    classId: 'CLS01',
+    className: 'ມ.5/1',
+    teacherId: 'TCH01',
+    teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
+    academicYear: '2026-2027',
+    assignedAt: '2026-09-01',
+  },
+  {
+    id: 'HR02',
+    classId: 'CLS02',
+    className: 'ມ.5/2',
+    teacherId: 'TCH02',
+    teacherName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ',
+    academicYear: '2026-2027',
+    assignedAt: '2026-09-01',
+  },
+  {
+    id: 'HR03',
+    classId: 'CLS03',
+    className: 'ມ.6/1',
+    teacherId: 'TCH03',
+    teacherName: 'ອຈ. ສົມພອນ ວົງສາ',
+    academicYear: '2026-2027',
+    assignedAt: '2026-09-01',
+  },
+  {
+    id: 'HR04',
+    classId: 'CLS04',
+    className: 'ມ.7/1',
+    teacherId: 'TCH04',
+    teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ',
+    academicYear: '2026-2027',
+    assignedAt: '2026-09-01',
+  },
+];
+
+// ============================================================================
+// D8: Teaching Assignments (ຂໍ້ມູນການແບ່ງງານສອນ — TA01..TA08)
+// ============================================================================
+export const MOCK_TEACHING_ASSIGNMENTS: TeachingAssignment[] = [
+  {
+    id: 'TA01',
+    teacherId: 'TCH01',
+    teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
+    subjectId: 'SUB01',
+    subjectName: 'ຄະນິດສາດ',
+    classId: 'CLS01',
+    className: 'ມ.5/1',
+    academicYear: '2026-2027',
+    semester: 1,
+    weeklyHours: 4,
+  },
+  {
+    id: 'TA02',
+    teacherId: 'TCH01',
+    teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
+    subjectId: 'SUB02',
+    subjectName: 'ຟີຊິກສາດ',
+    classId: 'CLS01',
+    className: 'ມ.5/1',
+    academicYear: '2026-2027',
+    semester: 1,
+    weeklyHours: 3,
+  },
+  {
+    id: 'TA03',
+    teacherId: 'TCH02',
+    teacherName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ',
+    subjectId: 'SUB04',
+    subjectName: 'ພາສາລາວ - ວັນນະຄະດີ',
+    classId: 'CLS01',
+    className: 'ມ.5/1',
+    academicYear: '2026-2027',
+    semester: 1,
+    weeklyHours: 3,
+  },
+  {
+    id: 'TA04',
+    teacherId: 'TCH03',
+    teacherName: 'ອຈ. ສົມພອນ ວົງສາ',
+    subjectId: 'SUB03',
+    subjectName: 'ເຄມີສາດ',
+    classId: 'CLS01',
+    className: 'ມ.5/1',
+    academicYear: '2026-2027',
+    semester: 1,
+    weeklyHours: 3,
+  },
+  {
+    id: 'TA05',
+    teacherId: 'TCH04',
+    teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ',
+    subjectId: 'SUB05',
+    subjectName: 'ພາສາອັງກິດ',
+    classId: 'CLS01',
+    className: 'ມ.5/1',
+    academicYear: '2026-2027',
+    semester: 1,
+    weeklyHours: 3,
+  },
+  {
+    id: 'TA06',
+    teacherId: 'TCH04',
+    teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ',
+    subjectId: 'SUB06',
+    subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)',
+    classId: 'CLS01',
+    className: 'ມ.5/1',
+    academicYear: '2026-2027',
+    semester: 1,
+    weeklyHours: 2,
+  },
+  {
+    id: 'TA07',
+    teacherId: 'TCH02',
+    teacherName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ',
+    subjectId: 'SUB04',
+    subjectName: 'ພາສາລາວ - ວັນນະຄະດີ',
+    classId: 'CLS02',
+    className: 'ມ.5/2',
+    academicYear: '2026-2027',
+    semester: 1,
+    weeklyHours: 3,
+  },
+  {
+    id: 'TA08',
+    teacherId: 'TCH03',
+    teacherName: 'ອຈ. ສົມພອນ ວົງສາ',
+    subjectId: 'SUB03',
+    subjectName: 'ເຄມີສາດ',
+    classId: 'CLS03',
+    className: 'ມ.6/1',
+    academicYear: '2026-2027',
+    semester: 1,
+    weeklyHours: 3,
+  },
+];
+
+// ============================================================================
+// D9: Class Schedules (ຂໍ້ມູນຕາຕະລາງຮຽນ-ສອນ — SCH01..SCH19)
+// ============================================================================
+export const MOCK_TIMETABLE: TimetableSlot[] = [
+  // Monday (ວັນຈັນ)
+  { id: 'SCH01', classId: 'CLS01', className: 'ມ.5/1', day: 'mon', period: 1, timeRange: '08:00 - 08:50', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', teacherId: 'TCH01', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: '201' },
+  { id: 'SCH02', classId: 'CLS01', className: 'ມ.5/1', day: 'mon', period: 2, timeRange: '09:00 - 09:50', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', teacherId: 'TCH01', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: '201' },
+  { id: 'SCH03', classId: 'CLS01', className: 'ມ.5/1', day: 'mon', period: 3, timeRange: '10:00 - 10:50', subjectId: 'SUB04', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', teacherId: 'TCH02', teacherName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ', room: '201' },
+  { id: 'SCH04', classId: 'CLS01', className: 'ມ.5/1', day: 'mon', period: 4, timeRange: '13:30 - 14:20', subjectId: 'SUB05', subjectName: 'ພາສາອັງກິດ', teacherId: 'TCH04', teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ', room: '201' },
+
+  // Tuesday (ວັນອັງຄານ)
+  { id: 'SCH05', classId: 'CLS01', className: 'ມ.5/1', day: 'tue', period: 1, timeRange: '08:00 - 08:50', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', teacherId: 'TCH01', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: 'Lab-01' },
+  { id: 'SCH06', classId: 'CLS01', className: 'ມ.5/1', day: 'tue', period: 2, timeRange: '09:00 - 09:50', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', teacherId: 'TCH01', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: 'Lab-01' },
+  { id: 'SCH07', classId: 'CLS01', className: 'ມ.5/1', day: 'tue', period: 3, timeRange: '10:00 - 10:50', subjectId: 'SUB03', subjectName: 'ເຄມີສາດ', teacherId: 'TCH03', teacherName: 'ອຈ. ສົມພອນ ວົງສາ', room: 'Lab-02' },
+  { id: 'SCH08', classId: 'CLS01', className: 'ມ.5/1', day: 'tue', period: 4, timeRange: '13:30 - 14:20', subjectId: 'SUB06', subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)', teacherId: 'TCH04', teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ', room: 'ICT-01' },
+
+  // Wednesday (ວັນພຸດ)
+  { id: 'SCH09', classId: 'CLS01', className: 'ມ.5/1', day: 'wed', period: 1, timeRange: '08:00 - 08:50', subjectId: 'SUB04', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', teacherId: 'TCH02', teacherName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ', room: '201' },
+  { id: 'SCH10', classId: 'CLS01', className: 'ມ.5/1', day: 'wed', period: 2, timeRange: '09:00 - 09:50', subjectId: 'SUB05', subjectName: 'ພາສາອັງກິດ', teacherId: 'TCH04', teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ', room: '201' },
+  { id: 'SCH11', classId: 'CLS01', className: 'ມ.5/1', day: 'wed', period: 3, timeRange: '10:00 - 10:50', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', teacherId: 'TCH01', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: '201' },
+  { id: 'SCH12', classId: 'CLS01', className: 'ມ.5/1', day: 'wed', period: 4, timeRange: '13:30 - 14:20', subjectId: 'SUB03', subjectName: 'ເຄມີສາດ', teacherId: 'TCH03', teacherName: 'ອຈ. ສົມພອນ ວົງສາ', room: '201' },
+
+  // Thursday (ວັນພະຫັດ)
+  { id: 'SCH13', classId: 'CLS01', className: 'ມ.5/1', day: 'thu', period: 1, timeRange: '08:00 - 08:50', subjectId: 'SUB05', subjectName: 'ພາສາອັງກິດ', teacherId: 'TCH04', teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ', room: '201' },
+  { id: 'SCH14', classId: 'CLS01', className: 'ມ.5/1', day: 'thu', period: 2, timeRange: '09:00 - 09:50', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', teacherId: 'TCH01', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: '201' },
+  { id: 'SCH15', classId: 'CLS01', className: 'ມ.5/1', day: 'thu', period: 3, timeRange: '10:00 - 10:50', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', teacherId: 'TCH01', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: '201' },
+  { id: 'SCH16', classId: 'CLS01', className: 'ມ.5/1', day: 'thu', period: 4, timeRange: '13:30 - 14:20', subjectId: 'SUB06', subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)', teacherId: 'TCH04', teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ', room: 'ICT-01' },
+
+  // Friday (ວັນສຸກ)
+  { id: 'SCH17', classId: 'CLS01', className: 'ມ.5/1', day: 'fri', period: 1, timeRange: '08:00 - 08:50', subjectId: 'SUB03', subjectName: 'ເຄມີສາດ', teacherId: 'TCH03', teacherName: 'ອຈ. ສົມພອນ ວົງສາ', room: 'Lab-02' },
+  { id: 'SCH18', classId: 'CLS01', className: 'ມ.5/1', day: 'fri', period: 2, timeRange: '09:00 - 09:50', subjectId: 'SUB04', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', teacherId: 'TCH02', teacherName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ', room: '201' },
+  { id: 'SCH19', classId: 'CLS01', className: 'ມ.5/1', day: 'fri', period: 3, timeRange: '10:00 - 10:50', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', teacherId: 'TCH01', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: '201' },
+];
+
+// ============================================================================
+// D10: Registrations (ຂໍ້ມູນການລົງທະບຽນຮຽນ — REG01..REG10)
+// ============================================================================
+export const MOCK_REGISTRATIONS: StudentRegistration[] = MOCK_STUDENTS.map((stu, idx) => ({
+  id: `REG${String(idx + 1).padStart(2, '0')}`,
+  studentId: stu.id,
+  studentCode: stu.studentCode,
+  studentName: stu.fullName,
+  classId: stu.classId,
+  className: stu.className,
+  gradeLevel: stu.gradeLevel,
+  academicYear: stu.status === 'graduated' ? '2025-2026' : '2026-2027',
+  semester: 1,
+  registrationType: idx < 2 ? 'promoted' : 'new',
+  registeredAt: stu.status === 'graduated' ? '2025-09-01' : '2026-09-02',
+  recordedBy: 'ອຈ. ວິໄລພອນ ແກ້ວມະນີ (AC01)',
+}));
+
+// ============================================================================
+// D11: Student Statuses (ຂໍ້ມູນສະຖານະນັກຮຽນ — STS01..STS10)
+// ============================================================================
+export const MOCK_STUDENT_STATUS_RECORDS: StudentStatusRecord[] = MOCK_STUDENTS.map(
+  (stu, idx) => ({
+    id: `STS${String(idx + 1).padStart(2, '0')}`,
+    studentId: stu.id,
+    studentCode: stu.studentCode,
+    studentName: stu.fullName,
+    className: stu.className,
+    status: stu.status,
+    academicYear: '2026-2027',
+    updatedAt:
+      stu.status === 'transferred'
+        ? '2026-10-15'
+        : stu.status === 'graduated'
+        ? '2026-05-30'
+        : '2026-09-02',
+    note:
+      stu.status === 'transferred'
+        ? 'ຍ້າຍໄປຮຽນຕໍ່ຕ່າງເມືອງຕາມຄຳຮ້ອງຜູ້ປົກຄອງ'
+        : stu.status === 'graduated'
+        ? 'ສຳເລັດການສຶກສາຊັ້ນ ມ.7'
+        : 'ລົງທະບຽນຮຽນປົກກະຕິ',
+    updatedBy: 'ອຈ. ວິໄລພອນ ແກ້ວມະນີ (AC01)',
+  })
+);
+
+// ============================================================================
+// D12: Attendance Records (ຂໍ້ມູນການເຊັກຊື່ / ການຂາດຮຽນ — ATT01..ATT07)
+// ============================================================================
+export const MOCK_ATTENDANCE: AttendanceRecord[] = [
+  {
+    id: 'ATT01',
+    studentId: 'TMX01',
+    classId: 'CLS01',
+    subjectId: 'SUB01',
+    subjectName: 'ຄະນິດສາດ',
+    date: '2026-12-11',
+    period: 'ຊົ່ວໂມງ 1-2',
+    hours: 2,
+    status: 'present',
+    recordedBy: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
+  },
+  {
+    id: 'ATT02',
+    studentId: 'TMX01',
+    classId: 'CLS01',
+    subjectId: 'SUB02',
+    subjectName: 'ຟີຊິກສາດ',
+    date: '2026-12-08',
+    period: 'ຊົ່ວໂມງ 3-4',
+    hours: 2,
+    status: 'excused',
+    note: 'ລາພັກປ່ວຍ (ມີໃບຄຳຮ້ອງຈາກຜູ້ປົກຄອງ)',
+    recordedBy: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
+  },
+  {
+    id: 'ATT03',
+    studentId: 'TMX01',
+    classId: 'CLS01',
+    subjectId: 'SUB05',
+    subjectName: 'ພາສາອັງກິດ',
+    date: '2026-11-28',
+    period: 'ຊົ່ວໂມງ 1',
+    hours: 1,
+    status: 'late',
+    note: 'ມາຊ້າ 10 ນາທີ ເນື່ອງຈາກຝົນຕົກ',
+    recordedBy: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ',
+  },
+  {
+    id: 'ATT04',
+    studentId: 'TMX01',
+    classId: 'CLS01',
+    subjectId: 'SUB03',
+    subjectName: 'ເຄມີສາດ',
+    date: '2026-11-18',
+    period: 'ຊົ່ວໂມງ 5',
+    hours: 1,
+    status: 'unexcused',
+    note: 'ບໍ່ໄດ້ແຈ້ງລາພັກລ່ວງໜ້າ',
+    recordedBy: 'ອຈ. ສົມພອນ ວົງສາ',
+  },
+  {
+    id: 'ATT05',
+    studentId: 'TMX02',
+    classId: 'CLS01',
+    subjectId: 'SUB01',
+    subjectName: 'ຄະນິດສາດ',
+    date: '2026-12-11',
+    period: 'ຊົ່ວໂມງ 1-2',
+    hours: 2,
+    status: 'present',
+    recordedBy: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
+  },
+  {
+    id: 'ATT06',
+    studentId: 'TMX03',
+    classId: 'CLS01',
+    subjectId: 'SUB01',
+    subjectName: 'ຄະນິດສາດ',
+    date: '2026-12-11',
+    period: 'ຊົ່ວໂມງ 1-2',
+    hours: 2,
+    status: 'late',
+    note: 'ມາຊ້າ 15 ນາທີ',
+    recordedBy: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
+  },
+  {
+    id: 'ATT07',
+    studentId: 'TMX05',
+    classId: 'CLS01',
+    subjectId: 'SUB01',
+    subjectName: 'ຄະນິດສາດ',
+    date: '2026-12-11',
+    period: 'ຊົ່ວໂມງ 1-2',
+    hours: 2,
+    status: 'unexcused',
+    note: 'ຂາດບໍ່ມີເຫດຜົນ',
+    recordedBy: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
+  },
+];
+
+// ============================================================================
+// D13: Academic Scores (ຂໍ້ມູນຄະແນນການຮຽນ — SCR01..SCR31)
+// ============================================================================
+export const MOCK_SCORES: SubjectScore[] = [
+  // TMX01 (ທ້າວ ສົມຊາຍ) - ທັນວາ (December)
+  { id: 'SCR01', studentId: 'TMX01', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 9.0, maxScore: 10, teacherNote: 'ແກ້ບົດເຝິກຫັດໄດ້ດີຫຼາຍ' },
+  { id: 'SCR02', studentId: 'TMX01', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.5, maxScore: 10, teacherNote: 'ເຂົ້າໃຈຫຼັກການດີ' },
+  { id: 'SCR03', studentId: 'TMX01', subjectId: 'SUB03', subjectName: 'ເຄມີສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 7.5, maxScore: 10 },
+  { id: 'SCR04', studentId: 'TMX01', subjectId: 'SUB04', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
+  { id: 'SCR05', studentId: 'TMX01', subjectId: 'SUB05', subjectName: 'ພາສາອັງກິດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.5, maxScore: 10, teacherNote: 'ການອ່ານ ແລະ ຂຽນກ້າວໜ້າ' },
+  { id: 'SCR06', studentId: 'TMX01', subjectId: 'SUB06', subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 9.5, maxScore: 10, teacherNote: 'ດີເລີດ' },
+
+  // TMX01 - ສອບເສັງກາງພາກ (Midterm Exam)
+  { id: 'SCR07', studentId: 'TMX01', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', month: 'ສອບເສັງກາງພາກ', assessmentType: 'exam', semester: 1, score: 8.5, maxScore: 10, teacherNote: 'ຜົນສອບເສັງກາງພາກດີ' },
+  { id: 'SCR08', studentId: 'TMX01', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', month: 'ສອບເສັງກາງພາກ', assessmentType: 'exam', semester: 1, score: 8.0, maxScore: 10 },
+  { id: 'SCR09', studentId: 'TMX01', subjectId: 'SUB05', subjectName: 'ພາສາອັງກິດ', month: 'ສອບເສັງກາງພາກ', assessmentType: 'exam', semester: 1, score: 8.5, maxScore: 10 },
+
+  // TMX01 - ພະຈິກ (November)
+  { id: 'SCR10', studentId: 'TMX01', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 8.5, maxScore: 10 },
+  { id: 'SCR11', studentId: 'TMX01', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
+  { id: 'SCR12', studentId: 'TMX01', subjectId: 'SUB03', subjectName: 'ເຄມີສາດ', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 7.0, maxScore: 10 },
+  { id: 'SCR13', studentId: 'TMX01', subjectId: 'SUB04', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
+  { id: 'SCR14', studentId: 'TMX01', subjectId: 'SUB05', subjectName: 'ພາສາອັງກິດ', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
+  { id: 'SCR15', studentId: 'TMX01', subjectId: 'SUB06', subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)', month: 'ພະຈິກ', assessmentType: 'monthly', semester: 1, score: 9.0, maxScore: 10 },
+
+  // TMX01 - ຕຸລາ (October)
+  { id: 'SCR16', studentId: 'TMX01', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
+  { id: 'SCR17', studentId: 'TMX01', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 7.5, maxScore: 10 },
+  { id: 'SCR18', studentId: 'TMX01', subjectId: 'SUB03', subjectName: 'ເຄມີສາດ', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 7.5, maxScore: 10 },
+  { id: 'SCR19', studentId: 'TMX01', subjectId: 'SUB04', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 8.5, maxScore: 10 },
+  { id: 'SCR20', studentId: 'TMX01', subjectId: 'SUB05', subjectName: 'ພາສາອັງກິດ', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
+  { id: 'SCR21', studentId: 'TMX01', subjectId: 'SUB06', subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)', month: 'ຕຸລາ', assessmentType: 'monthly', semester: 1, score: 9.0, maxScore: 10 },
+
+  // Other ມ.5/1 students (for Teacher Grading & Dynamic Ranking)
+  { id: 'SCR22', studentId: 'TMX02', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 9.5, maxScore: 10, teacherNote: 'ເກັ່ງຫຼາຍ' },
+  { id: 'SCR23', studentId: 'TMX03', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 7.0, maxScore: 10 },
+  { id: 'SCR24', studentId: 'TMX04', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.5, maxScore: 10 },
+  { id: 'SCR25', studentId: 'TMX05', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 5.5, maxScore: 10, teacherNote: 'ຄວນທົບທວນບົດຮຽນເພີ່ມເຕີມ' },
+  { id: 'SCR26', studentId: 'TMX06', subjectId: 'SUB01', subjectName: 'ຄະນິດສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
+  { id: 'SCR27', studentId: 'TMX02', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 9.0, maxScore: 10 },
+  { id: 'SCR28', studentId: 'TMX03', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 7.5, maxScore: 10 },
+  { id: 'SCR29', studentId: 'TMX04', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 8.0, maxScore: 10 },
+  { id: 'SCR30', studentId: 'TMX05', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 6.0, maxScore: 10 },
+  { id: 'SCR31', studentId: 'TMX06', subjectId: 'SUB02', subjectName: 'ຟີຊິກສາດ', month: 'ທັນວາ', assessmentType: 'monthly', semester: 1, score: 7.5, maxScore: 10 },
+];
+
 export const MOCK_SEMESTER_SUMMARIES: SemesterSummary[] = [
   {
-    id: 'sem-2-stu-1-prev',
-    studentId: 'stu-1',
+    id: 'sem-2-TMX01-prev',
+    studentId: 'TMX01',
     semester: 2,
     academicYear: '2025-2026',
     totalScore: 49.5,
@@ -590,108 +893,13 @@ export const MOCK_SEMESTER_SUMMARIES: SemesterSummary[] = [
   },
 ];
 
-/**
- * Attendance Records (ບັນທຶກການມາຮຽນ / ຂາດຮຽນ)
- */
-export const MOCK_ATTENDANCE: AttendanceRecord[] = [
-  {
-    id: 'att-1',
-    studentId: 'stu-1',
-    classId: 'cls-5-1',
-    subjectId: 'sub-math',
-    subjectName: 'ຄະນິດສາດ',
-    date: '2026-12-11',
-    period: 'ຊົ່ວໂມງ 1-2',
-    hours: 2,
-    status: 'present',
-    recordedBy: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
-  },
-  {
-    id: 'att-2',
-    studentId: 'stu-1',
-    classId: 'cls-5-1',
-    subjectId: 'sub-phys',
-    subjectName: 'ຟີຊິກສາດ',
-    date: '2026-12-08',
-    period: 'ຊົ່ວໂມງ 3-4',
-    hours: 2,
-    status: 'excused',
-    note: 'ລາພັກປ່ວຍ (ມີໃບຄຳຮ້ອງຈາກຜູ້ປົກຄອງ)',
-    recordedBy: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
-  },
-  {
-    id: 'att-3',
-    studentId: 'stu-1',
-    classId: 'cls-5-1',
-    subjectId: 'sub-eng',
-    subjectName: 'ພາສາອັງກິດ',
-    date: '2026-11-28',
-    period: 'ຊົ່ວໂມງ 1',
-    hours: 1,
-    status: 'late',
-    note: 'ມາຊ້າ 10 ນາທີ ເນື່ອງຈາກຝົນຕົກ',
-    recordedBy: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ',
-  },
-  {
-    id: 'att-4',
-    studentId: 'stu-1',
-    classId: 'cls-5-1',
-    subjectId: 'sub-chem',
-    subjectName: 'ເຄມີສາດ',
-    date: '2026-11-18',
-    period: 'ຊົ່ວໂມງ 5',
-    hours: 1,
-    status: 'unexcused',
-    note: 'ບໍ່ໄດ້ແຈ້ງລາພັກລ່ວງໜ້າ',
-    recordedBy: 'ອຈ. ສົມພອນ ວົງສາ',
-  },
-  {
-    id: 'att-5',
-    studentId: 'stu-2',
-    classId: 'cls-5-1',
-    subjectId: 'sub-math',
-    subjectName: 'ຄະນິດສາດ',
-    date: '2026-12-11',
-    period: 'ຊົ່ວໂມງ 1-2',
-    hours: 2,
-    status: 'present',
-    recordedBy: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
-  },
-  {
-    id: 'att-6',
-    studentId: 'stu-3',
-    classId: 'cls-5-1',
-    subjectId: 'sub-math',
-    subjectName: 'ຄະນິດສາດ',
-    date: '2026-12-11',
-    period: 'ຊົ່ວໂມງ 1-2',
-    hours: 2,
-    status: 'late',
-    note: 'ມາຊ້າ 15 ນາທີ',
-    recordedBy: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
-  },
-  {
-    id: 'att-7',
-    studentId: 'stu-5',
-    classId: 'cls-5-1',
-    subjectId: 'sub-math',
-    subjectName: 'ຄະນິດສາດ',
-    date: '2026-12-11',
-    period: 'ຊົ່ວໂມງ 1-2',
-    hours: 2,
-    status: 'unexcused',
-    note: 'ຂາດບໍ່ມີເຫດຜົນ',
-    recordedBy: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
-  },
-];
-
-/**
- * Conduct Score Logs (ປະຫວັດຄະແນນຄຸນສົມບັດ)
- */
+// ============================================================================
+// D14: Conduct / Personal Scores (ຂໍ້ມູນຄະແນນຄຸນສົມບັດ — CON01..CON05)
+// ============================================================================
 export const MOCK_CONDUCT_LOGS: ConductLog[] = [
   {
-    id: 'con-1',
-    studentId: 'stu-1',
+    id: 'CON01',
+    studentId: 'TMX01',
     date: '2026-12-05',
     pointsChange: 5,
     reason: 'ຊ່ວຍອະນາໄມຫ້ອງຮຽນ ແລະ ຈັດກິດຈະກຳວັນຊາດ',
@@ -699,8 +907,8 @@ export const MOCK_CONDUCT_LOGS: ConductLog[] = [
     category: 'positive',
   },
   {
-    id: 'con-2',
-    studentId: 'stu-1',
+    id: 'CON02',
+    studentId: 'TMX01',
     date: '2026-11-28',
     pointsChange: -2,
     reason: 'ມາໂຮງຮຽນຊ້າເກີນເວລາເຂົ້າແຖວ',
@@ -708,8 +916,8 @@ export const MOCK_CONDUCT_LOGS: ConductLog[] = [
     category: 'negative',
   },
   {
-    id: 'con-3',
-    studentId: 'stu-1',
+    id: 'CON03',
+    studentId: 'TMX01',
     date: '2026-11-18',
     pointsChange: -5,
     reason: 'ຂາດຮຽນວິຊາເຄມີສາດໂດຍບໍ່ມີເຫດຜົນ',
@@ -717,8 +925,8 @@ export const MOCK_CONDUCT_LOGS: ConductLog[] = [
     category: 'negative',
   },
   {
-    id: 'con-4',
-    studentId: 'stu-1',
+    id: 'CON04',
+    studentId: 'TMX01',
     date: '2026-10-20',
     pointsChange: 2,
     reason: 'ເປັນຕົວແທນຫ້ອງແຂ່ງຂັນຖາມ-ຕອບວິທະຍາສາດ',
@@ -726,8 +934,8 @@ export const MOCK_CONDUCT_LOGS: ConductLog[] = [
     category: 'positive',
   },
   {
-    id: 'con-5',
-    studentId: 'stu-5',
+    id: 'CON05',
+    studentId: 'TMX05',
     date: '2026-12-03',
     pointsChange: -10,
     reason: 'ໃຊ້ໂທລະສັບໃນເວລາຮຽນຫຼາຍຄັ້ງ',
@@ -736,49 +944,15 @@ export const MOCK_CONDUCT_LOGS: ConductLog[] = [
   },
 ];
 
-/**
- * Weekly Timetable (ຕາຕະລາງຮຽນ ມ.5/1 — ວັນຈັນ ຫາ ວັນສຸກ)
- */
-export const MOCK_TIMETABLE: TimetableSlot[] = [
-  // Monday (ວັນຈັນ)
-  { id: 'tt-1', classId: 'cls-5-1', className: 'ມ.5/1', day: 'mon', period: 1, timeRange: '08:00 - 08:50', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', teacherId: 'tch-1', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: 'A-201' },
-  { id: 'tt-2', classId: 'cls-5-1', className: 'ມ.5/1', day: 'mon', period: 2, timeRange: '09:00 - 09:50', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', teacherId: 'tch-1', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: 'A-201' },
-  { id: 'tt-3', classId: 'cls-5-1', className: 'ມ.5/1', day: 'mon', period: 3, timeRange: '10:00 - 10:50', subjectId: 'sub-lao', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', teacherId: 'tch-2', teacherName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ', room: 'A-201' },
-  { id: 'tt-4', classId: 'cls-5-1', className: 'ມ.5/1', day: 'mon', period: 4, timeRange: '13:30 - 14:20', subjectId: 'sub-eng', subjectName: 'ພາສາອັງກິດ', teacherId: 'tch-4', teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ', room: 'A-201' },
-
-  // Tuesday (ວັນອັງຄານ)
-  { id: 'tt-5', classId: 'cls-5-1', className: 'ມ.5/1', day: 'tue', period: 1, timeRange: '08:00 - 08:50', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', teacherId: 'tch-1', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: 'Lab-01' },
-  { id: 'tt-6', classId: 'cls-5-1', className: 'ມ.5/1', day: 'tue', period: 2, timeRange: '09:00 - 09:50', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', teacherId: 'tch-1', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: 'Lab-01' },
-  { id: 'tt-7', classId: 'cls-5-1', className: 'ມ.5/1', day: 'tue', period: 3, timeRange: '10:00 - 10:50', subjectId: 'sub-chem', subjectName: 'ເຄມີສາດ', teacherId: 'tch-3', teacherName: 'ອຈ. ສົມພອນ ວົງສາ', room: 'Lab-02' },
-  { id: 'tt-8', classId: 'cls-5-1', className: 'ມ.5/1', day: 'tue', period: 4, timeRange: '13:30 - 14:20', subjectId: 'sub-ict', subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)', teacherId: 'tch-4', teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ', room: 'ICT-01' },
-
-  // Wednesday (ວັນພຸດ)
-  { id: 'tt-9', classId: 'cls-5-1', className: 'ມ.5/1', day: 'wed', period: 1, timeRange: '08:00 - 08:50', subjectId: 'sub-lao', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', teacherId: 'tch-2', teacherName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ', room: 'A-201' },
-  { id: 'tt-10', classId: 'cls-5-1', className: 'ມ.5/1', day: 'wed', period: 2, timeRange: '09:00 - 09:50', subjectId: 'sub-eng', subjectName: 'ພາສາອັງກິດ', teacherId: 'tch-4', teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ', room: 'A-201' },
-  { id: 'tt-11', classId: 'cls-5-1', className: 'ມ.5/1', day: 'wed', period: 3, timeRange: '10:00 - 10:50', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', teacherId: 'tch-1', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: 'A-201' },
-  { id: 'tt-12', classId: 'cls-5-1', className: 'ມ.5/1', day: 'wed', period: 4, timeRange: '13:30 - 14:20', subjectId: 'sub-chem', subjectName: 'ເຄມີສາດ', teacherId: 'tch-3', teacherName: 'ອຈ. ສົມພອນ ວົງສາ', room: 'A-201' },
-
-  // Thursday (ວັນພະຫັດ)
-  { id: 'tt-13', classId: 'cls-5-1', className: 'ມ.5/1', day: 'thu', period: 1, timeRange: '08:00 - 08:50', subjectId: 'sub-eng', subjectName: 'ພາສາອັງກິດ', teacherId: 'tch-4', teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ', room: 'A-201' },
-  { id: 'tt-14', classId: 'cls-5-1', className: 'ມ.5/1', day: 'thu', period: 2, timeRange: '09:00 - 09:50', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', teacherId: 'tch-1', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: 'A-201' },
-  { id: 'tt-15', classId: 'cls-5-1', className: 'ມ.5/1', day: 'thu', period: 3, timeRange: '10:00 - 10:50', subjectId: 'sub-phys', subjectName: 'ຟີຊິກສາດ', teacherId: 'tch-1', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: 'A-201' },
-  { id: 'tt-16', classId: 'cls-5-1', className: 'ມ.5/1', day: 'thu', period: 4, timeRange: '13:30 - 14:20', subjectId: 'sub-ict', subjectName: 'ໄອຊີທີ (ຄອມພິວເຕີ)', teacherId: 'tch-4', teacherName: 'ອຈ. ແກ້ວຕາ ສີຫາລາດ', room: 'ICT-01' },
-
-  // Friday (ວັນສຸກ)
-  { id: 'tt-17', classId: 'cls-5-1', className: 'ມ.5/1', day: 'fri', period: 1, timeRange: '08:00 - 08:50', subjectId: 'sub-chem', subjectName: 'ເຄມີສາດ', teacherId: 'tch-3', teacherName: 'ອຈ. ສົມພອນ ວົງສາ', room: 'Lab-02' },
-  { id: 'tt-18', classId: 'cls-5-1', className: 'ມ.5/1', day: 'fri', period: 2, timeRange: '09:00 - 09:50', subjectId: 'sub-lao', subjectName: 'ພາສາລາວ - ວັນນະຄະດີ', teacherId: 'tch-2', teacherName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ', room: 'A-201' },
-  { id: 'tt-19', classId: 'cls-5-1', className: 'ມ.5/1', day: 'fri', period: 3, timeRange: '10:00 - 10:50', subjectId: 'sub-math', subjectName: 'ຄະນິດສາດ', teacherId: 'tch-1', teacherName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ', room: 'A-201' },
-];
-
-/**
- * Leave Requests (ຄຳຂໍລາພັກ)
- */
+// ============================================================================
+// D15: Leave Requests (ຂໍ້ມູນຄຳຮ້ອງຂໍລາພັກ — LV01..LV04)
+// ============================================================================
 export const MOCK_LEAVE_REQUESTS: LeaveRequest[] = [
   {
-    id: 'lr-1',
-    studentId: 'stu-1',
+    id: 'LV01',
+    studentId: 'TMX01',
     studentName: 'ທ້າວ ສົມຊາຍ ພົມມະວົງ',
-    classId: 'cls-5-1',
+    classId: 'CLS01',
     className: 'ມ.5/1',
     startDate: '2026-12-16',
     endDate: '2026-12-16',
@@ -787,10 +961,10 @@ export const MOCK_LEAVE_REQUESTS: LeaveRequest[] = [
     submittedAt: '2026-12-14 07:05',
   },
   {
-    id: 'lr-2',
-    studentId: 'stu-1',
+    id: 'LV02',
+    studentId: 'TMX01',
     studentName: 'ທ້າວ ສົມຊາຍ ພົມມະວົງ',
-    classId: 'cls-5-1',
+    classId: 'CLS01',
     className: 'ມ.5/1',
     startDate: '2026-12-08',
     endDate: '2026-12-08',
@@ -801,10 +975,10 @@ export const MOCK_LEAVE_REQUESTS: LeaveRequest[] = [
     reviewNote: 'ອະນຸມັດແລ້ວ ຂໍໃຫ້ຫາຍດີໄວໆ',
   },
   {
-    id: 'lr-3',
-    studentId: 'stu-3',
+    id: 'LV03',
+    studentId: 'TMX03',
     studentName: 'ທ້າວ ພູທອນ ແສງດາລາ',
-    classId: 'cls-5-1',
+    classId: 'CLS01',
     className: 'ມ.5/1',
     startDate: '2026-12-15',
     endDate: '2026-12-16',
@@ -813,10 +987,10 @@ export const MOCK_LEAVE_REQUESTS: LeaveRequest[] = [
     submittedAt: '2026-12-13 16:40',
   },
   {
-    id: 'lr-4',
-    studentId: 'stu-6',
+    id: 'LV04',
+    studentId: 'TMX06',
     studentName: 'ນາງ ດາລາວັນ ຄຳພູມີ',
-    classId: 'cls-5-1',
+    classId: 'CLS01',
     className: 'ມ.5/1',
     startDate: '2026-12-17',
     endDate: '2026-12-17',
@@ -826,14 +1000,15 @@ export const MOCK_LEAVE_REQUESTS: LeaveRequest[] = [
   },
 ];
 
-/**
- * Notifications (ແຈ້ງເຕືອນຈາກຄູ ແລະ ໂຮງຮຽນ)
- */
+// ============================================================================
+// D16: Notifications (ຂໍ້ມູນການແຈ້ງເຕືອນ — NTF01..NTF04)
+// ============================================================================
 export const MOCK_NOTIFICATIONS: NotificationItem[] = [
   {
-    id: 'noti-1',
+    id: 'NTF01',
     title: 'ແຈ້ງກຳນົດການສອບເສັງພາກຮຽນ I',
-    message: 'ການສອບເສັງພາກຮຽນ I ຂອງ ມ.ສ ຕານມີໄຊ ຈະເລີ່ມແຕ່ວັນທີ 21 ຫາ 25 ທັນວາ 2026. ຂໍໃຫ້ນັກຮຽນທຸກຄົນກະກຽມທົບທວນບົດຮຽນ.',
+    message:
+      'ການສອບເສັງພາກຮຽນ I ຂອງ ມ.ສ ຕານມີໄຊ ຈະເລີ່ມແຕ່ວັນທີ 21 ຫາ 25 ທັນວາ 2026. ຂໍໃຫ້ນັກຮຽນທຸກຄົນກະກຽມທົບທວນບົດຮຽນ.',
     type: 'exam',
     senderName: 'ພະແນກວິຊາການ',
     senderRole: 'admin',
@@ -843,60 +1018,198 @@ export const MOCK_NOTIFICATIONS: NotificationItem[] = [
     readBy: [],
   },
   {
-    id: 'noti-2',
+    id: 'NTF02',
     title: 'ວຽກບ້ານວິຊາຄະນິດສາດ ບົດທີ 5',
-    message: 'ຂໍໃຫ້ນັກຮຽນຫ້ອງ ມ.5/1 ແກ້ບົດເຝິກຫັດ ຂໍ້ 1-5 ໜ້າ 78 ສົ່ງໃນວັນພຸດ ວັນທີ 16 ທັນວາ.',
+    message:
+      'ຂໍໃຫ້ນັກຮຽນຫ້ອງ ມ.5/1 ແກ້ບົດເຝິກຫັດ ຂໍ້ 1-5 ໜ້າ 78 ສົ່ງໃນວັນພຸດ ວັນທີ 16 ທັນວາ.',
     type: 'homework',
     senderName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
     senderRole: 'teacher',
     targetType: 'class',
-    targetId: 'cls-5-1',
+    targetId: 'CLS01',
     createdAt: '2026-12-13 15:30',
     isRead: false,
     readBy: [],
   },
   {
-    id: 'noti-3',
+    id: 'NTF03',
     title: 'ບວກຄະແນນຄຸນສົມບັດ +5 ຄະແນນ',
     message: 'ຊົມເຊີຍ ທ້າວ ສົມຊາຍ ທີ່ຊ່ວຍອະນາໄມຫ້ອງຮຽນ ແລະ ຈັດກິດຈະກຳວັນຊາດ.',
     type: 'conduct',
     senderName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
     senderRole: 'teacher',
     targetType: 'student',
-    targetId: 'stu-1',
+    targetId: 'TMX01',
     createdAt: '2026-12-05 16:15',
     isRead: true,
-    readBy: ['stu-1'],
+    readBy: ['TMX01'],
   },
   {
-    id: 'noti-4',
+    id: 'NTF04',
     title: 'ຄຳຂໍລາພັກໄດ້ຮັບການອະນຸມັດ',
-    message: 'ຄຳຂໍລາພັກວັນທີ 08/12/2026 ຂອງ ທ້າວ ສົມຊາຍ ໄດ້ຮັບການອະນຸມັດຈາກຄູປະຈຳຫ້ອງແລ້ວ.',
+    message:
+      'ຄຳຂໍລາພັກວັນທີ 08/12/2026 ຂອງ ທ້າວ ສົມຊາຍ ໄດ້ຮັບການອະນຸມັດຈາກຄູປະຈຳຫ້ອງແລ້ວ.',
     type: 'leave',
     senderName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
     senderRole: 'teacher',
     targetType: 'student',
-    targetId: 'stu-1',
+    targetId: 'TMX01',
     createdAt: '2026-12-07 20:00',
     isRead: true,
-    readBy: ['stu-1'],
+    readBy: ['TMX01'],
   },
+];
+
+// ============================================================================
+// D17: System Users (ຂໍ້ມູນຜູ້ໃຊ້ລະບົບ — TMX / TCH / AC)
+// ============================================================================
+export const MOCK_ACADEMIC_STAFF: AcademicStaff[] = [
+  {
+    id: 'AC01',
+    staffCode: 'AC01',
+    password: '123456',
+    fullName: 'ອຈ. ວິໄລພອນ ແກ້ວມະນີ',
+    position: 'ຫົວໜ້າພະແນກວິຊາການ',
+    phone: '020 5510 1101',
+    email: 'vilaiphone.k@tanmixay.edu.la',
+    avatarInitials: 'ວພ',
+  },
+  {
+    id: 'AC02',
+    staffCode: 'AC02',
+    password: '123456',
+    fullName: 'ອຈ. ສຸລິຍາ ພົມມະຈັນ',
+    position: 'ຮອງຫົວໜ້າພະແນກວິຊາການ • ທະບຽນ-ວັດຜົນ',
+    phone: '020 5510 1102',
+    email: 'souliya.p@tanmixay.edu.la',
+    avatarInitials: 'ສຍ',
+  },
+];
+
+/**
+ * Featured Demo Accounts displayed as quick-fill reference on Unified Login Screen
+ */
+export const MOCK_AUTH_ACCOUNTS: AuthAccount[] = [
+  {
+    id: 'USR-TMX01',
+    role: 'student',
+    identifier: 'TMX01',
+    password: '123456',
+    displayName: 'ທ້າວ ສົມຊາຍ ພົມມະວົງ',
+    subtitle: 'ນັກຮຽນ ຫ້ອງ ມ.5/1 (ຜູ້ປົກຄອງ: ທ່ານ ຄຳພັນ)',
+    linkedEntityId: 'TMX01',
+    isActive: true,
+  },
+  {
+    id: 'USR-TMX02',
+    role: 'student',
+    identifier: 'TMX02',
+    password: '123456',
+    displayName: 'ນາງ ມະນີວັນ ສີສຸວົງ',
+    subtitle: 'ນັກຮຽນ ຫ້ອງ ມ.5/1 (ຜູ້ປົກຄອງ: ທ່ານ ນາງ ບົວຄຳ)',
+    linkedEntityId: 'TMX02',
+    isActive: true,
+  },
+  {
+    id: 'USR-TCH01',
+    role: 'teacher',
+    identifier: 'TCH01',
+    password: '123456',
+    displayName: 'ອຈ. ບຸນມີ ໄຊຍະວົງ',
+    subtitle: 'ຫົວໜ້າຈຸງານຄະນິດສາດ • ຄູປະຈຳຫ້ອງ ມ.5/1',
+    linkedEntityId: 'TCH01',
+    isActive: true,
+  },
+  {
+    id: 'USR-TCH02',
+    role: 'teacher',
+    identifier: 'TCH02',
+    password: '123456',
+    displayName: 'ອຈ. ຈັນສະໝອນ ພັນທະວົງ',
+    subtitle: 'ຄູສອນປະຈຳວິຊາ • ຄູປະຈຳຫ້ອງ ມ.5/2',
+    linkedEntityId: 'TCH02',
+    isActive: true,
+  },
+  {
+    id: 'USR-AC01',
+    role: 'admin',
+    identifier: 'AC01',
+    password: '123456',
+    displayName: 'ອຈ. ວິໄລພອນ ແກ້ວມະນີ',
+    subtitle: 'ຫົວໜ້າພະແນກວິຊາການ',
+    linkedEntityId: 'AC01',
+    isActive: true,
+  },
+  {
+    id: 'USR-AC02',
+    role: 'admin',
+    identifier: 'AC02',
+    password: '123456',
+    displayName: 'ອຈ. ສຸລິຍາ ພົມມະຈັນ',
+    subtitle: 'ຮອງຫົວໜ້າພະແນກວິຊາການ • ທະບຽນ-ວັດຜົນ',
+    linkedEntityId: 'AC02',
+    isActive: true,
+  },
+];
+
+export const MOCK_SYSTEM_USERS: SystemUser[] = [
+  ...MOCK_STUDENTS.map((stu) => ({
+    id: `USR-${stu.studentCode}`,
+    role: 'student' as const,
+    identifier: stu.studentCode,
+    password: stu.password ?? '123456',
+    displayName: stu.fullName,
+    subtitle: `ນັກຮຽນ ຫ້ອງ ${stu.className} (ຜູ້ປົກຄອງ: ${stu.parentName})`,
+    linkedEntityId: stu.id,
+    isActive: stu.status === 'active',
+  })),
+  ...MOCK_TEACHERS.map((tch) => {
+    const cls = MOCK_CLASSES.find((c) => c.id === tch.homeroomClassId);
+    return {
+      id: `USR-${tch.teacherCode}`,
+      role: 'teacher' as const,
+      identifier: tch.teacherCode,
+      password: tch.password ?? '123456',
+      displayName: tch.fullName,
+      subtitle: cls
+        ? `${tch.position} • ຄູປະຈຳຫ້ອງ ${cls.name} • ${tch.department}`
+        : `${tch.position} • ພາກວິຊາ ${tch.department}`,
+      linkedEntityId: tch.id,
+      isActive: true,
+    };
+  }),
+  ...MOCK_ACADEMIC_STAFF.map((staff) => ({
+    id: `USR-${staff.staffCode}`,
+    role: 'admin' as const,
+    identifier: staff.staffCode,
+    password: staff.password ?? '123456',
+    displayName: staff.fullName,
+    subtitle: staff.position,
+    linkedEntityId: staff.id,
+    isActive: true,
+  })),
 ];
 
 export function createInitialSeedData(): PersistedSchoolData {
   return {
     version: CURRENT_SCHEMA_VERSION,
-    academicYears: MOCK_ACADEMIC_YEARS,
-    students: MOCK_STUDENTS,
-    teachers: MOCK_TEACHERS,
+    students: MOCK_STUDENTS, // D1
+    teachers: MOCK_TEACHERS, // D2
+    subjects: MOCK_SUBJECTS, // D3
+    academicYears: MOCK_ACADEMIC_YEARS, // D4
+    gradeLevels: MOCK_GRADE_LEVELS, // D5
+    classes: MOCK_CLASSES, // D6
+    homeroomAssignments: MOCK_HOMEROOM_ASSIGNMENTS, // D7
+    teachingAssignments: MOCK_TEACHING_ASSIGNMENTS, // D8
+    timetable: MOCK_TIMETABLE, // D9
+    registrations: MOCK_REGISTRATIONS, // D10
+    studentStatusRecords: MOCK_STUDENT_STATUS_RECORDS, // D11
+    attendance: MOCK_ATTENDANCE, // D12
+    scores: MOCK_SCORES, // D13
+    conductLogs: MOCK_CONDUCT_LOGS, // D14
+    leaveRequests: MOCK_LEAVE_REQUESTS, // D15
+    notifications: MOCK_NOTIFICATIONS, // D16
+    systemUsers: MOCK_SYSTEM_USERS, // D17
     academicStaff: MOCK_ACADEMIC_STAFF,
-    classes: MOCK_CLASSES,
-    subjects: MOCK_SUBJECTS,
-    scores: MOCK_SCORES,
-    attendance: MOCK_ATTENDANCE,
-    conductLogs: MOCK_CONDUCT_LOGS,
-    timetable: MOCK_TIMETABLE,
-    leaveRequests: MOCK_LEAVE_REQUESTS,
-    notifications: MOCK_NOTIFICATIONS,
   };
 }

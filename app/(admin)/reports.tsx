@@ -10,24 +10,59 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Download, FileSpreadsheet, Share2 } from 'lucide-react-native';
-import { Badge, Button, Card, ScreenHeader } from '../../src/components/ui';
+import { Badge, Button, Card, EmptyState, ScreenHeader } from '../../src/components/ui';
 import { useApp } from '../../src/context/AppContext';
 import { SCHOOL_INFO } from '../../src/data/mockData';
+import { classifyGpa, formatLaoAddress } from '../../src/services/schoolCalculations';
 import { Colors, Fonts, Radius, Spacing, Typography } from '../../src/theme/theme';
+import { RegistrationType, StudentStatus } from '../../src/types';
 import { showAlert } from '../../src/utils/alerts';
 
-type ReportType = 'academic' | 'attendance' | 'conduct';
+type ReportType =
+  | 'students'
+  | 'teachers'
+  | 'registrations'
+  | 'academic'
+  | 'absences'
+  | 'statuses';
 
 const REPORT_TYPES: { key: ReportType; label: string; filePrefix: string }[] = [
-  { key: 'academic', label: 'ຜົນການຮຽນ', filePrefix: 'Tanmixay_Academic_Report' },
-  { key: 'attendance', label: 'ການມາຮຽນ', filePrefix: 'Tanmixay_Attendance_Report' },
-  { key: 'conduct', label: 'ຄຸນສົມບັດ', filePrefix: 'Tanmixay_Conduct_Report' },
+  { key: 'students', label: 'ນັກຮຽນ', filePrefix: 'Tanmixay_Students_Report' },
+  { key: 'teachers', label: 'ຄູ-ອາຈານ', filePrefix: 'Tanmixay_Teachers_Report' },
+  { key: 'registrations', label: 'ການລົງທະບຽນ', filePrefix: 'Tanmixay_Registrations_Report' },
+  { key: 'academic', label: 'ຄະແນນການຮຽນ', filePrefix: 'Tanmixay_Academic_Report' },
+  { key: 'absences', label: 'ການຂາດຮຽນ', filePrefix: 'Tanmixay_Absences_Report' },
+  { key: 'statuses', label: 'ສະຖານະນັກຮຽນ', filePrefix: 'Tanmixay_Statuses_Report' },
 ];
+
+const STATUS_META: Record<
+  StudentStatus,
+  { label: string; variant: 'success' | 'warning' | 'info' | 'danger' }
+> = {
+  active: { label: 'ກຳລັງຮຽນ', variant: 'success' },
+  transferred: { label: 'ຍ້າຍໂຮງຮຽນ', variant: 'warning' },
+  graduated: { label: 'ຈົບການສຶກສາ', variant: 'info' },
+  dropped: { label: 'ອອກຮຽນ', variant: 'danger' },
+};
+
+const REG_TYPE_META: Record<
+  RegistrationType,
+  { label: string; variant: 'primary' | 'success' | 'warning' }
+> = {
+  new: { label: 'ລົງທະບຽນໃໝ່', variant: 'primary' },
+  promoted: { label: 'ເລື່ອນຊັ້ນ', variant: 'success' },
+  repeat: { label: 'ຮຽນຊ້ຳຊັ້ນ', variant: 'warning' },
+};
 
 export default function AdminReportsScreen() {
   const {
     students,
+    teachers,
     classes,
+    homeroomAssignments,
+    teachingAssignments,
+    registrations,
+    studentStatusRecords,
     attendance,
     activeAcademicYear,
     getStudentAbsenceSummary,
@@ -45,6 +80,25 @@ export default function AdminReportsScreen() {
     [students, selectedClassId]
   );
 
+  const filteredRegistrations = useMemo(
+    () =>
+      selectedClassId === 'all'
+        ? registrations
+        : registrations.filter((r) => r.classId === selectedClassId),
+    [registrations, selectedClassId]
+  );
+
+  const filteredTeachers = useMemo(() => {
+    if (selectedClassId === 'all') return teachers;
+    return teachers.filter(
+      (t) =>
+        t.homeroomClassId === selectedClassId ||
+        teachingAssignments.some(
+          (ta) => ta.teacherId === t.id && ta.classId === selectedClassId
+        )
+    );
+  }, [teachers, teachingAssignments, selectedClassId]);
+
   const avgGpa = useMemo(() => {
     if (filteredStudents.length === 0) return 0;
     const sum = filteredStudents.reduce((acc, s) => acc + s.gpa, 0);
@@ -57,45 +111,191 @@ export default function AdminReportsScreen() {
     return Math.round(sum / filteredStudents.length);
   }, [filteredStudents]);
 
+  const absenceTotals = useMemo(() => {
+    let totalCount = 0;
+    let totalHours = 0;
+    filteredStudents.forEach((stu) => {
+      const abs = getStudentAbsenceSummary(stu.id);
+      totalCount += abs.totalAbsences;
+      totalHours += abs.totalAbsenceHours;
+    });
+    return { totalCount, totalHours };
+  }, [filteredStudents, getStudentAbsenceSummary]);
+
   const selectedClassName =
     selectedClassId === 'all'
       ? 'ທຸກຫ້ອງຮຽນ'
       : classes.find((c) => c.id === selectedClassId)?.name ?? '';
 
-  const buildReportText = () => {
-    const meta = REPORT_TYPES.find((r) => r.key === reportType) ?? REPORT_TYPES[0];
-    const lines = [
-      `${SCHOOL_INFO.name} (${SCHOOL_INFO.location})`,
-      `ລາຍງານ${meta.label} — ${selectedClassName}`,
-      `ສົກຮຽນ ${activeAcademicYear.name} • ພາກຮຽນ ${activeAcademicYear.currentSemester === 1 ? 'I' : 'II'}`,
-      `ຈຳນວນນັກຮຽນ: ${filteredStudents.length} ຄົນ | ສະເລ່ຍ GPA: ${avgGpa.toFixed(2)} | ຄຸນສົມບັດສະເລ່ຍ: ${avgConduct}/100`,
-      '----------------------------------------',
-      ...filteredStudents.map((stu, i) => {
-        const abs = getStudentAbsenceSummary(stu.id);
-        const metric =
-          reportType === 'academic'
-            ? `GPA ${stu.gpa.toFixed(2)} (ອັນດັບ ${stu.classRank})`
-            : reportType === 'conduct'
-            ? `ຄຸນສົມບັດ ${stu.conductScore}/100`
-            : `ຂາດ ${abs.totalAbsences} ຄັ້ງ (${abs.totalAbsenceHours} ຊມ.)`;
-        return `${i + 1}. ${stu.fullName} (${stu.studentCode}) [${stu.className}] — ${metric}`;
-      }),
+  const currentReportMeta =
+    REPORT_TYPES.find((r) => r.key === reportType) ?? REPORT_TYPES[0];
+
+  const itemCount =
+    reportType === 'teachers'
+      ? filteredTeachers.length
+      : reportType === 'registrations'
+      ? filteredRegistrations.length
+      : filteredStudents.length;
+
+  const summaryCells = useMemo(() => {
+    if (reportType === 'students') {
+      const males = filteredStudents.filter((s) => s.gender === 'male').length;
+      const females = filteredStudents.filter((s) => s.gender === 'female').length;
+      return [
+        { caption: 'ນັກຮຽນທັງໝົດ', value: `${filteredStudents.length}` },
+        { caption: 'ຊາຍ', value: `${males}` },
+        { caption: 'ຍິງ', value: `${females}` },
+      ];
+    }
+    if (reportType === 'teachers') {
+      return [
+        { caption: 'ຄູທັງໝົດ', value: `${filteredTeachers.length}` },
+        { caption: 'ຄູປະຈຳຫ້ອງ', value: `${homeroomAssignments.length}` },
+        { caption: 'ແບ່ງງານສອນ', value: `${teachingAssignments.length}` },
+      ];
+    }
+    if (reportType === 'registrations') {
+      const newCount = filteredRegistrations.filter(
+        (r) => r.registrationType === 'new'
+      ).length;
+      const promotedCount = filteredRegistrations.filter(
+        (r) => r.registrationType === 'promoted'
+      ).length;
+      return [
+        { caption: 'ລົງທະບຽນລວມ', value: `${filteredRegistrations.length}` },
+        { caption: 'ລົງທະບຽນໃໝ່', value: `${newCount}` },
+        { caption: 'ເລື່ອນຊັ້ນ', value: `${promotedCount}` },
+      ];
+    }
+    if (reportType === 'absences') {
+      return [
+        { caption: 'ບັນທຶກເຊັກຊື່', value: `${attendance.length}` },
+        { caption: 'ຂາດຮຽນລວມ', value: `${absenceTotals.totalCount} ຄັ້ງ` },
+        { caption: 'ຊົ່ວໂມງຂາດລວມ', value: `${absenceTotals.totalHours} ຊມ.` },
+      ];
+    }
+    if (reportType === 'statuses') {
+      const activeCnt = filteredStudents.filter((s) => s.status === 'active').length;
+      const transOrDropCnt = filteredStudents.filter(
+        (s) => s.status === 'transferred' || s.status === 'dropped'
+      ).length;
+      const gradCnt = filteredStudents.filter((s) => s.status === 'graduated').length;
+      return [
+        { caption: 'ກຳລັງຮຽນ', value: `${activeCnt}` },
+        { caption: 'ຍ້າຍ / ອອກ', value: `${transOrDropCnt}` },
+        { caption: 'ຈົບການສຶກສາ', value: `${gradCnt}` },
+      ];
+    }
+    // academic
+    const passedCnt = filteredStudents.filter((s) => s.gpa >= 5.0).length;
+    return [
+      { caption: 'ສະເລ່ຍ GPA', value: avgGpa.toFixed(2) },
+      { caption: 'ຄຸນສົມບັດສະເລ່ຍ', value: `${avgConduct}/100` },
+      { caption: 'ຜ່ານເກນ', value: `${passedCnt}/${filteredStudents.length}` },
     ];
-    return lines.join('\n');
+  }, [
+    reportType,
+    filteredStudents,
+    filteredTeachers,
+    filteredRegistrations,
+    homeroomAssignments.length,
+    teachingAssignments.length,
+    attendance.length,
+    absenceTotals,
+    avgGpa,
+    avgConduct,
+  ]);
+
+  const buildReportText = () => {
+    const headerLines = [
+      `${SCHOOL_INFO.name} (${SCHOOL_INFO.location})`,
+      `ລາຍງານ${currentReportMeta.label} — ${selectedClassName}`,
+      `ສົກຮຽນ ${activeAcademicYear.name} • ພາກຮຽນ ${
+        activeAcademicYear.currentSemester === 1 ? 'I' : 'II'
+      }`,
+      '----------------------------------------',
+    ];
+
+    if (reportType === 'teachers') {
+      const rows = filteredTeachers.map((tch, i) => {
+        const homeroom = classes.find((c) => c.id === tch.homeroomClassId);
+        const taCount = teachingAssignments.filter((ta) => ta.teacherId === tch.id).length;
+        const addr = formatLaoAddress(tch.village, tch.district, tch.province, tch.address);
+        return `${i + 1}. ${tch.fullName} (${tch.teacherCode}) — ຕຳແໜ່ງ: ${
+          tch.position || 'ຄູສອນປະຈຳວິຊາ'
+        } | ພາກວິຊາ ${tch.department} | ປະຈຳຫ້ອງ: ${
+          homeroom?.name ?? '-'
+        } | ທີ່ຢູ່: ${addr} | ງານສອນ ${taCount} ລາຍການ`;
+      });
+      return [...headerLines, ...rows].join('\n');
+    }
+
+    if (reportType === 'registrations') {
+      const rows = filteredRegistrations.map((reg, i) => {
+        const label = REG_TYPE_META[reg.registrationType].label;
+        return `${i + 1}. [${reg.id}] ${reg.studentName} (${reg.studentCode}) — ຫ້ອງ ${
+          reg.className
+        } | ${label} (${reg.registeredAt})`;
+      });
+      return [...headerLines, ...rows].join('\n');
+    }
+
+    const rows = filteredStudents.map((stu, i) => {
+      const abs = getStudentAbsenceSummary(stu.id);
+      if (reportType === 'students') {
+        const addr = formatLaoAddress(stu.village, stu.district, stu.province, stu.address);
+        return `${i + 1}. ${stu.fullName} (${stu.studentCode}) — ຫ້ອງ ${stu.className} | ຜູ້ປົກຄອງ: ${stu.parentName} (${stu.parentPhone}) | ທີ່ຢູ່: ${addr}`;
+      }
+      if (reportType === 'absences') {
+        return `${i + 1}. ${stu.fullName} (${stu.studentCode}) [${stu.className}] — ຂາດ ${abs.totalAbsences} ຄັ້ງ (${abs.totalAbsenceHours} ຊມ. | ມີເຫດ ${abs.excusedCount}, ບໍ່ມີເຫດ ${abs.unexcusedCount}, ຊ້າ ${abs.lateCount})`;
+      }
+      if (reportType === 'statuses') {
+        return `${i + 1}. ${stu.fullName} (${stu.studentCode}) [${stu.className}] — ສະຖານະ: ${STATUS_META[stu.status].label}`;
+      }
+      return `${i + 1}. ${stu.fullName} (${stu.studentCode}) [${stu.className}] — GPA ${stu.gpa.toFixed(
+        2
+      )} (${classifyGpa(stu.gpa)}, ອັນດັບ ${stu.classRank}) | ຄຸນສົມບັດ ${stu.conductScore}/100`;
+    });
+
+    return [...headerLines, ...rows].join('\n');
   };
 
   const buildCsvContent = () => {
-    const header = 'StudentCode,FullName,Class,Status,GPA,ClassRank,ConductScore,TotalAbsences,TotalAbsenceHours';
+    if (reportType === 'teachers') {
+      const header =
+        'TeacherCode,FullName,Position,Department,Phone,Village,District,Province,HomeroomClass,TeachingAssignments';
+      const rows = filteredTeachers.map((tch) => {
+        const homeroom = classes.find((c) => c.id === tch.homeroomClassId)?.name ?? '-';
+        const taCount = teachingAssignments.filter((ta) => ta.teacherId === tch.id).length;
+        return `"${tch.teacherCode}","${tch.fullName}","${tch.position || 'ຄູສອນປະຈຳວິຊາ'}","${tch.department}","${tch.phone}","${tch.village}","${tch.district}","${tch.province}","${homeroom}",${taCount}`;
+      });
+      return `\uFEFF${header}\n${rows.join('\n')}`;
+    }
+
+    if (reportType === 'registrations') {
+      const header = 'RegistrationId,StudentCode,StudentName,Class,AcademicYear,Type,RegisteredAt';
+      const rows = filteredRegistrations.map(
+        (reg) =>
+          `"${reg.id}","${reg.studentCode}","${reg.studentName}","${reg.className}","${reg.academicYear}","${REG_TYPE_META[reg.registrationType].label}","${reg.registeredAt}"`
+      );
+      return `\uFEFF${header}\n${rows.join('\n')}`;
+    }
+
+    const header =
+      'StudentCode,FullName,Class,Status,ParentName,ParentPhone,Village,District,Province,GPA,Classification,ClassRank,ConductScore,TotalAbsences,TotalAbsenceHours,ExcusedCount,UnexcusedCount,LateCount';
     const rows = filteredStudents.map((stu) => {
       const abs = getStudentAbsenceSummary(stu.id);
-      return `"${stu.studentCode}","${stu.fullName}","${stu.className}","${stu.status}",${stu.gpa.toFixed(2)},${stu.classRank},${stu.conductScore},${abs.totalAbsences},${abs.totalAbsenceHours}`;
+      return `"${stu.studentCode}","${stu.fullName}","${stu.className}","${STATUS_META[stu.status].label}","${stu.parentName}","${stu.parentPhone}","${stu.village}","${stu.district}","${stu.province}",${stu.gpa.toFixed(
+        2
+      )},"${classifyGpa(stu.gpa)}",${stu.classRank},${stu.conductScore},${abs.totalAbsences},${
+        abs.totalAbsenceHours
+      },${abs.excusedCount},${abs.unexcusedCount},${abs.lateCount}`;
     });
     return `\uFEFF${header}\n${rows.join('\n')}`;
   };
 
   const handleExportReport = async () => {
-    const meta = REPORT_TYPES.find((r) => r.key === reportType) ?? REPORT_TYPES[0];
-    const fileName = `${meta.filePrefix}_${activeAcademicYear.name}.csv`;
+    const fileName = `${currentReportMeta.filePrefix}_${activeAcademicYear.name}.csv`;
 
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       try {
@@ -112,17 +312,17 @@ export default function AdminReportsScreen() {
         showAlert('ດາວໂຫຼດລາຍງານສຳເລັດ', `ບັນທຶກໄຟລ໌ ${fileName} ແລ້ວ.`);
         return;
       } catch {
-        // fallback to alert preview
+        // fallback below
       }
     }
 
     try {
       await Share.share({
-        title: `ລາຍງານ${meta.label} - ${SCHOOL_INFO.shortName}`,
+        title: `ລາຍງານ${currentReportMeta.label} - ${SCHOOL_INFO.shortName}`,
         message: buildReportText(),
       });
     } catch {
-      showAlert(`ລາຍງານ${meta.label}`, buildReportText());
+      showAlert(`ລາຍງານ${currentReportMeta.label}`, buildReportText());
     }
   };
 
@@ -130,7 +330,7 @@ export default function AdminReportsScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScreenHeader
         title="ລາຍງານສະຫຼຸບ"
-        subtitle="ກັ່ນຕອງຂໍ້ມູນ ແລະ ສົ່ງອອກ/ແຊຣ໌ລາຍງານ"
+        subtitle="ນັກຮຽນ • ຄູ • ລົງທະບຽນ • ຄະແນນ • ການຂາດ • ສະຖານະ"
         accentColor={Colors.roles.admin.primary}
         onLogout={logout}
       />
@@ -141,15 +341,19 @@ export default function AdminReportsScreen() {
       >
         {/* Filter Controls */}
         <Card style={styles.filterCard}>
-          <Text style={styles.filterLabel}>ປະເພດລາຍງານ</Text>
-          <View style={styles.typeRow}>
+          <Text style={styles.filterLabel}>ເລືອກປະເພດລາຍງານ</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+          >
             {REPORT_TYPES.map((rt) => {
               const active = rt.key === reportType;
               return (
                 <TouchableOpacity
                   key={rt.key}
                   onPress={() => setReportType(rt.key)}
-                  style={[styles.typeBtn, active && styles.typeBtnActive]}
+                  style={[styles.typeChip, active && styles.typeChipActive]}
                 >
                   <Text style={[styles.typeText, active && styles.typeTextActive]}>
                     {rt.label}
@@ -157,9 +361,9 @@ export default function AdminReportsScreen() {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
 
-          <Text style={[styles.filterLabel, { marginTop: Spacing.md }]}>ຫ້ອງຮຽນ</Text>
+          <Text style={[styles.filterLabel, { marginTop: Spacing.md }]}>ກັ່ນຕອງຕາມຫ້ອງຮຽນ</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -200,90 +404,167 @@ export default function AdminReportsScreen() {
           <View style={styles.previewHeader}>
             <View style={styles.previewTitleWrap}>
               <FileSpreadsheet size={18} color={Colors.roles.admin.primary} />
-              <View>
-                <Text style={Typography.h3}>
-                  ລາຍງານ{REPORT_TYPES.find((r) => r.key === reportType)?.label}
-                </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={Typography.h3}>ລາຍງານ{currentReportMeta.label}</Text>
                 <Text style={Typography.caption}>
-                  {SCHOOL_INFO.shortName} • {selectedClassName} • ສົກຮຽນ {activeAcademicYear.name}
+                  {SCHOOL_INFO.shortName} • {selectedClassName} • ສົກຮຽນ{' '}
+                  {activeAcademicYear.name}
                 </Text>
               </View>
             </View>
-            <Badge label={`${filteredStudents.length} ຄົນ`} variant="primary" />
+            <Badge label={`${itemCount} ລາຍການ`} variant="primary" />
           </View>
 
-          {/* Summary Strip */}
+          {/* Dynamic Summary Strip */}
           <View style={styles.summaryRow}>
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryCaption}>ຄະແນນສະເລ່ຍລວມ</Text>
-              <Text style={styles.summaryVal}>{avgGpa.toFixed(2)}</Text>
-            </View>
-            <View style={styles.summaryDivider} />
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryCaption}>ຄຸນສົມບັດສະເລ່ຍ</Text>
-              <Text style={styles.summaryVal}>{avgConduct}/100</Text>
-            </View>
-            <View style={styles.summaryDivider} />
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryCaption}>ບັນທຶກເຊັກຊື່</Text>
-              <Text style={styles.summaryVal}>{attendance.length}</Text>
-            </View>
-          </View>
-
-          {/* Scannable Mobile Student Summary List */}
-          <View style={styles.reportList}>
-            {filteredStudents.map((stu, idx) => {
-              const abs = getStudentAbsenceSummary(stu.id);
-              const badgeVariant =
-                reportType === 'academic'
-                  ? stu.gpa >= 8
-                    ? 'success'
-                    : stu.gpa >= 5
-                    ? 'primary'
-                    : 'danger'
-                  : reportType === 'conduct'
-                  ? stu.conductScore >= 85
-                    ? 'success'
-                    : stu.conductScore >= 70
-                    ? 'warning'
-                    : 'danger'
-                  : abs.unexcusedCount > 0
-                  ? 'danger'
-                  : abs.totalAbsences > 0
-                  ? 'warning'
-                  : 'success';
-
-              const metricLabel =
-                reportType === 'academic'
-                  ? `GPA ${stu.gpa.toFixed(2)}`
-                  : reportType === 'conduct'
-                  ? `${stu.conductScore}/100`
-                  : `${abs.totalAbsences} ຄັ້ງ • ${abs.totalAbsenceHours} ຊມ.`;
-
-              return (
-                <View
-                  key={stu.id}
-                  style={[
-                    styles.studentRow,
-                    idx < filteredStudents.length - 1 && styles.rowDivider,
-                  ]}
-                >
-                  <View style={styles.studentAvatar}>
-                    <Text style={styles.studentAvatarText}>{stu.avatarInitials}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.tdName} numberOfLines={1}>
-                      {stu.fullName}
-                    </Text>
-                    <Text style={styles.tdCode}>
-                      {stu.studentCode} • ຫ້ອງ {stu.className}
-                    </Text>
-                  </View>
-                  <Badge label={metricLabel} variant={badgeVariant} />
+            {summaryCells.map((cell, idx) => (
+              <React.Fragment key={cell.caption}>
+                {idx > 0 ? <View style={styles.summaryDivider} /> : null}
+                <View style={styles.summaryBox}>
+                  <Text style={styles.summaryCaption}>{cell.caption}</Text>
+                  <Text style={styles.summaryVal}>{cell.value}</Text>
                 </View>
-              );
-            })}
+              </React.Fragment>
+            ))}
           </View>
+
+          {/* Dynamic Report Rows */}
+          {itemCount === 0 ? (
+            <EmptyState title="ບໍ່ມີຂໍ້ມູນໃນໝວດທີ່ເລືອກ" />
+          ) : reportType === 'teachers' ? (
+            <View style={styles.reportList}>
+              {filteredTeachers.map((tch, idx) => {
+                const homeroom = classes.find((c) => c.id === tch.homeroomClassId);
+                const taCount = teachingAssignments.filter(
+                  (ta) => ta.teacherId === tch.id
+                ).length;
+                return (
+                  <View
+                    key={tch.id}
+                    style={[
+                      styles.studentRow,
+                      idx < filteredTeachers.length - 1 && styles.rowDivider,
+                    ]}
+                  >
+                    <View style={styles.studentAvatar}>
+                      <Text style={styles.studentAvatarText}>{tch.avatarInitials}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.tdName} numberOfLines={1}>
+                        {tch.fullName}
+                      </Text>
+                      <Text style={styles.tdCode}>
+                        {tch.teacherCode} • {tch.position || 'ຄູສອນປະຈຳວິຊາ'} • {tch.department}
+                        {homeroom ? ` • ປະຈຳຫ້ອງ ${homeroom.name}` : ''}
+                      </Text>
+                      <Text style={styles.tdAddress} numberOfLines={1}>
+                        {formatLaoAddress(tch.village, tch.district, tch.province, tch.address)}
+                      </Text>
+                    </View>
+                    <Badge label={`ສອນ ${taCount} ລາຍການ`} variant="secondary" />
+                  </View>
+                );
+              })}
+            </View>
+          ) : reportType === 'registrations' ? (
+            <View style={styles.reportList}>
+              {filteredRegistrations.map((reg, idx) => {
+                const meta = REG_TYPE_META[reg.registrationType];
+                return (
+                  <View
+                    key={reg.id}
+                    style={[
+                      styles.studentRow,
+                      idx < filteredRegistrations.length - 1 && styles.rowDivider,
+                    ]}
+                  >
+                    <View style={styles.studentAvatar}>
+                      <Text style={styles.studentAvatarText}>{reg.id}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.tdName} numberOfLines={1}>
+                        {reg.studentName} ({reg.studentCode})
+                      </Text>
+                      <Text style={styles.tdCode}>
+                        ຫ້ອງ {reg.className} • ສົກຮຽນ {reg.academicYear} • {reg.registeredAt}
+                      </Text>
+                    </View>
+                    <Badge label={meta.label} variant={meta.variant} />
+                  </View>
+                );
+              })}
+            </View>
+          ) : (
+            <View style={styles.reportList}>
+              {filteredStudents.map((stu, idx) => {
+                const abs = getStudentAbsenceSummary(stu.id);
+                const latestStatusLog = studentStatusRecords.find(
+                  (r) => r.studentId === stu.id
+                );
+
+                let metricLabel = '';
+                let badgeVariant: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' =
+                  'primary';
+                let subLine = `${stu.studentCode} • ຫ້ອງ ${stu.className}`;
+
+                if (reportType === 'students') {
+                  metricLabel = `ຫ້ອງ ${stu.className}`;
+                  badgeVariant = stu.status === 'active' ? 'primary' : 'warning';
+                  subLine = `${stu.studentCode} • ຜູ້ປົກຄອງ: ${stu.parentName} (${stu.parentPhone})`;
+                } else if (reportType === 'absences') {
+                  metricLabel = `${abs.totalAbsences} ຄັ້ງ • ${abs.totalAbsenceHours} ຊມ.`;
+                  badgeVariant =
+                    abs.unexcusedCount > 0
+                      ? 'danger'
+                      : abs.totalAbsences > 0
+                      ? 'warning'
+                      : 'success';
+                  subLine = `${stu.studentCode} • ມີເຫດ ${abs.excusedCount} • ບໍ່ມີເຫດ ${abs.unexcusedCount} • ຊ້າ ${abs.lateCount}`;
+                } else if (reportType === 'statuses') {
+                  const stMeta = STATUS_META[stu.status];
+                  metricLabel = stMeta.label;
+                  badgeVariant = stMeta.variant;
+                  subLine = `${stu.studentCode} • ຫ້ອງ ${stu.className}${
+                    latestStatusLog ? ` • ອັບເດດ ${latestStatusLog.updatedAt}` : ''
+                  }`;
+                } else {
+                  // academic
+                  metricLabel = `GPA ${stu.gpa.toFixed(2)} (${classifyGpa(stu.gpa)})`;
+                  badgeVariant =
+                    stu.gpa >= 8 ? 'success' : stu.gpa >= 5 ? 'primary' : 'danger';
+                  subLine = `${stu.studentCode} • ຫ້ອງ ${stu.className} • ອັນດັບ ${stu.classRank} • ຄຸນສົມບັດ ${stu.conductScore}/100`;
+                }
+
+                return (
+                  <View
+                    key={stu.id}
+                    style={[
+                      styles.studentRow,
+                      idx < filteredStudents.length - 1 && styles.rowDivider,
+                    ]}
+                  >
+                    <View style={styles.studentAvatar}>
+                      <Text style={styles.studentAvatarText}>{stu.avatarInitials}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.tdName} numberOfLines={1}>
+                        {stu.fullName}
+                      </Text>
+                      <Text style={styles.tdCode} numberOfLines={1}>
+                        {subLine}
+                      </Text>
+                      {reportType === 'students' ? (
+                        <Text style={styles.tdAddress} numberOfLines={1}>
+                          {formatLaoAddress(stu.village, stu.district, stu.province, stu.address)}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Badge label={metricLabel} variant={badgeVariant} />
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </Card>
 
         <Button
@@ -328,20 +609,15 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginBottom: 6,
   },
-  typeRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  typeBtn: {
-    flex: 1,
-    paddingVertical: 9,
+  typeChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 8,
     borderRadius: Radius.md,
     backgroundColor: Colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: Colors.border,
-    alignItems: 'center',
   },
-  typeBtnActive: {
+  typeChipActive: {
     backgroundColor: Colors.roles.admin.soft,
     borderColor: Colors.roles.admin.primary,
   },
@@ -388,6 +664,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: Spacing.md,
+    gap: Spacing.sm,
   },
   previewTitleWrap: {
     flexDirection: 'row',
@@ -420,8 +697,8 @@ const styles = StyleSheet.create({
   },
   summaryVal: {
     fontFamily: Fonts.bold,
-    fontSize: 16,
-    lineHeight: 23,
+    fontSize: 15,
+    lineHeight: 22,
     color: Colors.textPrimary,
     marginTop: 2,
     fontVariant: ['tabular-nums'],
@@ -440,8 +717,9 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.borderLight,
   },
   studentAvatar: {
-    width: 36,
+    minWidth: 38,
     height: 36,
+    paddingHorizontal: 6,
     borderRadius: Radius.full,
     backgroundColor: Colors.roles.admin.soft,
     justifyContent: 'center',
@@ -449,8 +727,8 @@ const styles = StyleSheet.create({
   },
   studentAvatarText: {
     fontFamily: Fonts.bold,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 11,
+    lineHeight: 16,
     color: Colors.roles.admin.primary,
   },
   tdName: {
@@ -464,5 +742,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     color: Colors.textSecondary,
+  },
+  tdAddress: {
+    fontFamily: Fonts.regular,
+    fontSize: 11,
+    lineHeight: 16,
+    color: Colors.textMuted,
+    marginTop: 1,
   },
 });

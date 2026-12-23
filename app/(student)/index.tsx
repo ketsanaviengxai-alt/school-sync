@@ -10,13 +10,14 @@ import {
   ClipboardCheck,
   Clock,
   FilePlus2,
+  MapPin,
   ShieldCheck,
   TrendingUp,
 } from 'lucide-react-native';
 import { Badge, Card, EmptyState, ScreenHeader } from '../../src/components/ui';
 import { useApp } from '../../src/context/AppContext';
 import { DAY_LABELS, SCHOOL_INFO } from '../../src/data/mockData';
-import { getTodayDayOfWeek } from '../../src/services/schoolCalculations';
+import { formatLaoAddress, getTodayDayOfWeek } from '../../src/services/schoolCalculations';
 import { Colors, Fonts, Radius, Spacing, Typography } from '../../src/theme/theme';
 
 export default function StudentHomeScreen() {
@@ -87,6 +88,17 @@ export default function StudentHomeScreen() {
               <Text style={styles.parentMeta} numberOfLines={1}>
                 ຜູ້ປົກຄອງ: {student.parentName}
               </Text>
+              <View style={styles.addressMetaRow}>
+                <MapPin size={12} color="rgba(255,255,255,0.8)" />
+                <Text style={styles.addressMeta} numberOfLines={1}>
+                  {formatLaoAddress(
+                    student.village,
+                    student.district,
+                    student.province,
+                    student.address
+                  )}
+                </Text>
+              </View>
             </View>
           </View>
 
@@ -388,6 +400,19 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: 'rgba(255,255,255,0.78)',
     marginTop: 2,
+  },
+  addressMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  addressMeta: {
+    fontFamily: Fonts.regular,
+    fontSize: 11,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.78)',
+    flex: 1,
   },
   profileFooter: {
     flexDirection: 'row',

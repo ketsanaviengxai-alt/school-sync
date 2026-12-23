@@ -24,8 +24,8 @@ export default function TeacherGradingScreen() {
     useApp();
 
   const [mode, setMode] = useState<Mode>('scores');
-  const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? 'cls-5-1');
-  const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0]?.id ?? 'sub-math');
+  const [selectedClassId, setSelectedClassId] = useState(classes[0]?.id ?? 'CLS01');
+  const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0]?.id ?? 'SUB01');
   const [selectedMonth, setSelectedMonth] = useState('ທັນວາ');
 
   // Score Edit Modal

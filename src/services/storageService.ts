@@ -3,15 +3,14 @@ import { AuthAccount, PersistedSchoolData } from '../types';
 import { detectRoleFromId } from '../utils/idHelpers';
 
 /**
- * Storage Service Layer (AsyncStorage)
- * Designed with a clean repository interface so Firebase / REST API
- * can be swapped in later without changing UI components.
+ * Storage Service Layer (AsyncStorage) — Persists D1–D17 school data & auth session.
+ * Clean repository interface so Firebase / REST API can be swapped in later.
  */
 
-const DATA_STORAGE_KEY = '@tanmixay_school_sync_data_v3';
-const SESSION_STORAGE_KEY = '@tanmixay_school_sync_session_v3';
+const DATA_STORAGE_KEY = '@tanmixay_school_sync_data_v5';
+const SESSION_STORAGE_KEY = '@tanmixay_school_sync_session_v5';
 
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export interface SchoolStorageRepository {
   loadData(): Promise<PersistedSchoolData | null>;

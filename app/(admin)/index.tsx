@@ -14,10 +14,10 @@ import {
   ArrowUpCircle,
   BarChart3,
   BookOpen,
-  Building2,
   CheckCircle2,
   ChevronRight,
   Database,
+  Layers,
   Megaphone,
   ShieldCheck,
   Users,
@@ -37,7 +37,9 @@ export default function AdminDashboardScreen() {
     students,
     teachers,
     classes,
+    gradeLevels,
     subjects,
+    registrations,
     attendance,
     sendNotification,
     logout,
@@ -136,11 +138,13 @@ export default function AdminDashboardScreen() {
 
           <Card style={styles.kpiCard}>
             <View style={[styles.kpiIcon, { backgroundColor: Colors.roles.admin.soft }]}>
-              <Building2 size={18} color={Colors.roles.admin.primary} />
+              <Layers size={18} color={Colors.roles.admin.primary} />
             </View>
             <Text style={styles.kpiValue}>{classes.length}</Text>
             <Text style={styles.kpiLabel}>ຫ້ອງຮຽນ</Text>
-            <Text style={styles.kpiSub}>ມ.5 ຫາ ມ.7</Text>
+            <Text style={styles.kpiSub}>
+              {gradeLevels.length} ຊັ້ນຮຽນ • ລົງທະບຽນ {registrations.length}
+            </Text>
           </Card>
 
           <Card style={styles.kpiCard}>
@@ -173,7 +177,7 @@ export default function AdminDashboardScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.quickTitle}>ຈັດການຂໍ້ມູນຫຼັກ (Master Data)</Text>
                 <Text style={styles.quickDesc}>
-                  ເພີ່ມ/ແກ້ໄຂ/ລຶບ ນັກຮຽນ, ຄູ, ຫ້ອງຮຽນ, ວິຊາ ແລະ ຕາຕະລາງ
+                  ນັກຮຽນ, ຄູ, ວິຊາ, ສົກຮຽນ, ຊັ້ນຮຽນ, ຫ້ອງຮຽນ, ຄູປະຈຳຫ້ອງ, ການສອນ & ຕາຕະລາງ
                 </Text>
               </View>
               <ChevronRight size={18} color={Colors.textMuted} />
@@ -189,9 +193,9 @@ export default function AdminDashboardScreen() {
                 <ArrowUpCircle size={20} color={Colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.quickTitle}>ເລື່ອນຊັ້ນ ແລະ ສະຖານະນັກຮຽນ</Text>
+                <Text style={styles.quickTitle}>ລົງທະບຽນ, ເລື່ອນຊັ້ນ ແລະ ສະຖານະ</Text>
                 <Text style={styles.quickDesc}>
-                  ເລື່ອນຊັ້ນປະຈຳປີ ແລະ ອັບເດດສະຖານະ ກຳລັງຮຽນ/ຍ້າຍ/ຈົບ
+                  ລົງທະບຽນຮຽນ, ເລື່ອນຊັ້ນປະຈຳປີ ແລະ ອັບເດດສະຖານະນັກຮຽນ
                 </Text>
               </View>
               <ChevronRight size={18} color={Colors.textMuted} />
@@ -207,9 +211,9 @@ export default function AdminDashboardScreen() {
                 <BarChart3 size={20} color={Colors.success} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.quickTitle}>ລາຍງານສະຫຼຸບ & ສົ່ງອອກ PDF</Text>
+                <Text style={styles.quickTitle}>ລາຍງານສະຫຼຸບ & ສົ່ງອອກ CSV</Text>
                 <Text style={styles.quickDesc}>
-                  ເບິ່ງລາຍງານຜົນການຮຽນ, ການຂາດຮຽນ ແລະ ຄຸນສົມບັດ
+                  ລາຍງານນັກຮຽນ, ຄູ, ການລົງທະບຽນ, ຄະແນນ, ການຂາດຮຽນ ແລະ ສະຖານະ
                 </Text>
               </View>
               <ChevronRight size={18} color={Colors.textMuted} />

@@ -62,7 +62,7 @@ export default function AdminTabsLayout() {
       <Tabs.Screen
         name="registration"
         options={{
-          title: 'ເລື່ອນຊັ້ນ',
+          title: 'ລົງທະບຽນ',
           tabBarIcon: ({ color, size }) => (
             <ArrowUpCircle size={size - 2} color={color} strokeWidth={1.9} />
           ),

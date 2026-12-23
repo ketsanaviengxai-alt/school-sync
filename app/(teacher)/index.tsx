@@ -17,7 +17,7 @@ import {
 import { Badge, Card, EmptyState, ScreenHeader } from '../../src/components/ui';
 import { useApp } from '../../src/context/AppContext';
 import { DAY_LABELS, SCHOOL_INFO } from '../../src/data/mockData';
-import { getTodayDayOfWeek } from '../../src/services/schoolCalculations';
+import { formatLaoAddress, getTodayDayOfWeek } from '../../src/services/schoolCalculations';
 import { Colors, Fonts, Radius, Spacing, Typography } from '../../src/theme/theme';
 
 export default function TeacherDashboardScreen() {
@@ -84,13 +84,25 @@ export default function TeacherDashboardScreen() {
                 {teacher.fullName}
               </Text>
               <Text style={styles.teacherMeta}>
-                ລະຫັດ: {teacher.teacherCode} • ພາກວິຊາ {teacher.department}
+                ລະຫັດ: {teacher.teacherCode} • ຕຳແໜ່ງ: {teacher.position || 'ຄູສອນປະຈຳວິຊາ'}
               </Text>
-              {homeroomClass ? (
-                <Text style={styles.homeroomText}>
-                  ຄູປະຈຳຫ້ອງ {homeroomClass.name} ({homeroomClass.roomNumber})
+              <Text style={styles.homeroomText}>
+                ພາກວິຊາ {teacher.department}
+                {homeroomClass
+                  ? ` • ຄູປະຈຳຫ້ອງ ${homeroomClass.name} (${homeroomClass.roomNumber})`
+                  : ''}
+              </Text>
+              <View style={styles.addressMetaRow}>
+                <MapPin size={12} color="rgba(255,255,255,0.8)" />
+                <Text style={styles.addressMeta} numberOfLines={1}>
+                  {formatLaoAddress(
+                    teacher.village,
+                    teacher.district,
+                    teacher.province,
+                    teacher.address
+                  )}
                 </Text>
-              ) : null}
+              </View>
             </View>
           </View>
 
@@ -312,6 +324,19 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: 'rgba(255,255,255,0.8)',
     marginTop: 2,
+  },
+  addressMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  addressMeta: {
+    fontFamily: Fonts.regular,
+    fontSize: 11,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.8)',
+    flex: 1,
   },
   heroStatsRow: {
     flexDirection: 'row',

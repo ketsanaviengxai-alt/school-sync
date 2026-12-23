@@ -34,10 +34,10 @@ export default function TeacherSendNotificationScreen() {
     params.studentId ? 'student' : 'class'
   );
   const [selectedClassId, setSelectedClassId] = useState(
-    params.classId ?? classes[0]?.id ?? 'cls-5-1'
+    params.classId ?? classes[0]?.id ?? 'CLS01'
   );
   const [selectedStudentId, setSelectedStudentId] = useState(
-    params.studentId ?? students[0]?.id ?? 'stu-1'
+    params.studentId ?? students[0]?.id ?? 'TMX01'
   );
   const [notiType, setNotiType] = useState<NotificationType>('homework');
   const [title, setTitle] = useState('');
