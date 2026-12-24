@@ -5,9 +5,13 @@
 
 export type UserRole = 'student' | 'teacher' | 'admin';
 
-export type StudentStatus = 'active' | 'transferred' | 'graduated' | 'dropped';
+export type StudentStatus = 'active' | 'transferred' | 'graduated' | 'suspended' | 'dropped';
 
-export type RegistrationType = 'new' | 'promoted' | 'repeat';
+export type RegistrationType = 'new' | 'returning' | 'promoted' | 'repeat';
+
+// Registration verification (ກວດສອບຂໍ້ມູນ) and fee payment (ການຈ່າຍເງິນ) states
+export type VerificationStatus = 'pending' | 'verified' | 'rejected';
+export type PaymentStatus = 'unpaid' | 'partial' | 'paid';
 
 export type AttendanceStatus = 'present' | 'excused' | 'unexcused' | 'late';
 
@@ -185,6 +189,16 @@ export interface StudentRegistration {
   registrationType: RegistrationType;
   registeredAt: string;
   recordedBy: string;
+  // Verification (ກວດສອບຂໍ້ມູນ)
+  verificationStatus: VerificationStatus;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  // Payment (ການຈ່າຍເງິນ) — amounts in LAK
+  paymentStatus: PaymentStatus;
+  amountDue: number;
+  amountPaid: number;
+  receiptRef?: string;
+  paidAt?: string;
 }
 
 // ============================================================================

@@ -4,37 +4,36 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowUpCircle, CheckSquare, Plus, Square, X } from 'lucide-react-native';
+import { ArrowUpCircle, CheckSquare, Plus, Search, Square, X } from 'lucide-react-native';
 import { Badge, Button, Card, EmptyState, ScreenHeader } from '../../src/components/ui';
 import { useApp } from '../../src/context/AppContext';
 import { Colors, Fonts, Radius, Spacing, Typography } from '../../src/theme/theme';
-import { RegistrationType, StudentStatus } from '../../src/types';
+import { formatLak, isRegistrationComplete } from '../../src/services/schoolCalculations';
+import { RegistrationType, StudentRegistration, StudentStatus } from '../../src/types';
+import {
+  PAYMENT_META,
+  REG_TYPE_META,
+  STATUS_META,
+  STUDENT_STATUS_ORDER,
+  VERIFY_META,
+} from '../../src/utils/registrationMeta';
 import { showAlert, showConfirm } from '../../src/utils/alerts';
 
 type Mode = 'registrations' | 'promote' | 'status';
+type RegFilter = 'all' | 'pending' | 'complete' | 'incomplete' | 'unpaid';
 
-const STATUS_META: Record<
-  StudentStatus,
-  { label: string; variant: 'success' | 'warning' | 'info' | 'danger' }
-> = {
-  active: { label: 'ກຳລັງຮຽນ', variant: 'success' },
-  transferred: { label: 'ຍ້າຍໂຮງຮຽນ', variant: 'warning' },
-  graduated: { label: 'ຈົບການສຶກສາ', variant: 'info' },
-  dropped: { label: 'ອອກຮຽນ', variant: 'danger' },
-};
-
-const REG_TYPE_META: Record<
-  RegistrationType,
-  { label: string; variant: 'primary' | 'success' | 'warning' }
-> = {
-  new: { label: 'ລົງທະບຽນໃໝ່', variant: 'primary' },
-  promoted: { label: 'ເລື່ອນຊັ້ນ', variant: 'success' },
-  repeat: { label: 'ຮຽນຊ້ຳຊັ້ນ', variant: 'warning' },
-};
+const REG_FILTERS: { key: RegFilter; label: string }[] = [
+  { key: 'all', label: 'ທັງໝົດ' },
+  { key: 'pending', label: 'ລໍຖ້າກວດສອບ' },
+  { key: 'complete', label: 'ສຳເລັດ' },
+  { key: 'incomplete', label: 'ບໍ່ສຳເລັດ' },
+  { key: 'unpaid', label: 'ຄ້າງຈ່າຍ' },
+];
 
 export default function AdminRegistrationScreen() {
   const {
@@ -44,6 +43,8 @@ export default function AdminRegistrationScreen() {
     registrations,
     studentStatusRecords,
     addRegistration,
+    verifyRegistration,
+    recordPayment,
     promoteStudents,
     updateStudentStatus,
     logout,
@@ -58,6 +59,55 @@ export default function AdminRegistrationScreen() {
   const [pickedStudentId, setPickedStudentId] = useState(students[0]?.id ?? 'TMX01');
   const [pickedClassId, setPickedClassId] = useState(classes[0]?.id ?? 'CLS01');
   const [pickedRegType, setPickedRegType] = useState<RegistrationType>('new');
+
+  const [regFilter, setRegFilter] = useState<RegFilter>('all');
+  const [regSearch, setRegSearch] = useState('');
+  const [payTarget, setPayTarget] = useState<StudentRegistration | null>(null);
+  const [payAmount, setPayAmount] = useState('');
+  const [payReceipt, setPayReceipt] = useState('');
+
+  const visibleRegistrations = useMemo(() => {
+    const q = regSearch.trim().toLowerCase();
+    return registrations.filter((r) => {
+      if (q && !`${r.studentName} ${r.studentCode} ${r.className} ${r.receiptRef ?? ''}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      switch (regFilter) {
+        case 'pending':
+          return r.verificationStatus === 'pending';
+        case 'complete':
+          return isRegistrationComplete(r);
+        case 'incomplete':
+          return !isRegistrationComplete(r);
+        case 'unpaid':
+          return r.paymentStatus !== 'paid';
+        default:
+          return true;
+      }
+    });
+  }, [registrations, regFilter, regSearch]);
+
+  const openPayment = (reg: StudentRegistration) => {
+    setPayTarget(reg);
+    setPayAmount(String(Math.max(reg.amountDue - reg.amountPaid, 0)));
+    setPayReceipt('');
+  };
+
+  const handleSavePayment = () => {
+    if (!payTarget) return;
+    const amount = Number(payAmount.replace(/[^0-9]/g, ''));
+    if (!(amount > 0)) {
+      showAlert('ຈຳນວນເງິນບໍ່ຖືກຕ້ອງ', 'ກະລຸນາປ້ອນຈຳນວນເງິນທີ່ຈ່າຍ.');
+      return;
+    }
+    if (!payReceipt.trim()) {
+      showAlert('ຍັງບໍ່ມີເລກໃບຮັບເງິນ', 'ກະລຸນາປ້ອນເລກໃບຮັບເງິນ.');
+      return;
+    }
+    recordPayment(payTarget.id, { amount, receiptRef: payReceipt });
+    setPayTarget(null);
+    showAlert('ບັນທຶກການຈ່າຍເງິນແລ້ວ', 'ອັບເດດສະຖານະການຈ່າຍເງິນ ແລະ ລາຍງານການລົງທະບຽນແລ້ວ.');
+  };
 
   const activeStudents = useMemo(
     () => students.filter((s) => s.status === 'active'),
@@ -122,7 +172,7 @@ export default function AdminRegistrationScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScreenHeader
         title="ລົງທະບຽນ ແລະ ສະຖານະ"
-        subtitle={`ສົກຮຽນ ${activeAcademicYear.name} • ຈັດການ D10 & D11`}
+        subtitle={`ສົກຮຽນ ${activeAcademicYear.name} • ກວດສອບ • ລົງທະບຽນ • ສະຖານະ • ຈ່າຍເງິນ`}
         accentColor={Colors.roles.admin.primary}
         onLogout={logout}
       />
@@ -159,13 +209,10 @@ export default function AdminRegistrationScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* MODE 1: REGISTRATIONS (D10) */}
+        {/* MODE 1: REGISTRATIONS (D10) — verify, new/returning, payment */}
         {mode === 'registrations' && (
           <>
             <View style={styles.promoteToolbar}>
-              <Text style={styles.toolbarInfo}>
-                ບັນທຶກລົງທະບຽນທັງໝົດ ({registrations.length} ລາຍການ)
-              </Text>
               <TouchableOpacity
                 onPress={() => {
                   setPickedStudentId(students[0]?.id ?? 'TMX01');
@@ -176,18 +223,69 @@ export default function AdminRegistrationScreen() {
                 style={styles.newRegBtn}
               >
                 <Plus size={15} color={Colors.textInverse} />
-                <Text style={styles.newRegBtnText}>ລົງທະບຽນໃໝ່</Text>
+                <Text style={styles.newRegBtnText}>ລົງທະບຽນນັກຮຽນໃໝ່</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setPickedStudentId(students[0]?.id ?? 'TMX01');
+                  setPickedClassId(classes[0]?.id ?? 'CLS01');
+                  setPickedRegType('returning');
+                  setRegModalOpen(true);
+                }}
+                style={[styles.newRegBtn, { backgroundColor: Colors.info }]}
+              >
+                <Plus size={15} color={Colors.textInverse} />
+                <Text style={styles.newRegBtnText}>ລົງທະບຽນນັກຮຽນເກົ່າ</Text>
               </TouchableOpacity>
             </View>
 
-            {registrations.length === 0 ? (
+            <View style={styles.searchBox}>
+              <Search size={16} color={Colors.textMuted} />
+              <TextInput
+                style={styles.searchInput}
+                value={regSearch}
+                onChangeText={setRegSearch}
+                placeholder="ຄົ້ນຫາຊື່ / ລະຫັດ / ຫ້ອງ / ເລກໃບຮັບເງິນ"
+                placeholderTextColor={Colors.textMuted}
+              />
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterRow}
+            >
+              {REG_FILTERS.map((item) => {
+                const active = regFilter === item.key;
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    onPress={() => setRegFilter(item.key)}
+                    style={[styles.filterChip, active && styles.filterChipActive]}
+                  >
+                    <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <Text style={styles.toolbarInfo}>
+              ສະແດງ {visibleRegistrations.length} / {registrations.length} ລາຍການ
+            </Text>
+
+            {visibleRegistrations.length === 0 ? (
               <Card>
-                <EmptyState title="ຍັງບໍ່ມີຂໍ້ມູນການລົງທະບຽນ" />
+                <EmptyState title="ບໍ່ພົບຂໍ້ມູນການລົງທະບຽນ" />
               </Card>
             ) : (
-              <View style={styles.listGap}>
-                {registrations.map((reg) => {
-                  const meta = REG_TYPE_META[reg.registrationType];
+              <View style={[styles.listGap, { marginTop: Spacing.sm }]}>
+                {visibleRegistrations.map((reg) => {
+                  const typeMeta = REG_TYPE_META[reg.registrationType];
+                  const verMeta = VERIFY_META[reg.verificationStatus];
+                  const payMeta = PAYMENT_META[reg.paymentStatus];
+                  const complete = isRegistrationComplete(reg);
                   return (
                     <Card key={reg.id} style={styles.itemCard}>
                       <View style={styles.statusHeader}>
@@ -203,7 +301,59 @@ export default function AdminRegistrationScreen() {
                             ວັນທີ {reg.registeredAt} • ບັນທຶກໂດຍ {reg.recordedBy}
                           </Text>
                         </View>
-                        <Badge label={meta.label} variant={meta.variant} />
+                        <Badge label={typeMeta.label} variant={typeMeta.variant} />
+                      </View>
+
+                      <View style={styles.badgeRow}>
+                        <Badge label={verMeta.label} variant={verMeta.variant} />
+                        <Badge label={payMeta.label} variant={payMeta.variant} />
+                        <Badge
+                          label={complete ? 'ລົງທະບຽນສຳເລັດ' : 'ຍັງບໍ່ສຳເລັດ'}
+                          variant={complete ? 'success' : 'neutral'}
+                        />
+                      </View>
+
+                      <Text style={styles.recordMeta}>
+                        ຄ່າທຳນຽມ {formatLak(reg.amountPaid)} / {formatLak(reg.amountDue)}
+                        {reg.receiptRef ? ` • ໃບຮັບເງິນ ${reg.receiptRef}` : ''}
+                        {reg.paidAt ? ` • ຈ່າຍວັນທີ ${reg.paidAt}` : ''}
+                      </Text>
+
+                      <View style={styles.statusBtnRow}>
+                        {reg.verificationStatus !== 'verified' ? (
+                          <TouchableOpacity
+                            style={styles.statusToggleBtn}
+                            onPress={() => verifyRegistration(reg.id, 'verified')}
+                          >
+                            <Text style={styles.statusToggleText}>ກວດສອບຜ່ານ</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                        {reg.verificationStatus === 'pending' ? (
+                          <TouchableOpacity
+                            style={styles.statusToggleBtn}
+                            onPress={() => verifyRegistration(reg.id, 'rejected')}
+                          >
+                            <Text style={styles.statusToggleText}>ບໍ່ຜ່ານ</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                        {reg.verificationStatus !== 'pending' ? (
+                          <TouchableOpacity
+                            style={styles.statusToggleBtn}
+                            onPress={() => verifyRegistration(reg.id, 'pending')}
+                          >
+                            <Text style={styles.statusToggleText}>ຕັ້ງເປັນລໍຖ້າ</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                        {reg.paymentStatus !== 'paid' ? (
+                          <TouchableOpacity
+                            style={[styles.statusToggleBtn, styles.statusToggleBtnActive]}
+                            onPress={() => openPayment(reg)}
+                          >
+                            <Text style={[styles.statusToggleText, styles.statusToggleTextActive]}>
+                              ບັນທຶກການຈ່າຍເງິນ
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     </Card>
                   );
@@ -307,6 +457,7 @@ export default function AdminRegistrationScreen() {
                   { key: 'active', label: 'ກຳລັງຮຽນ' },
                   { key: 'transferred', label: 'ຍ້າຍໂຮງຮຽນ' },
                   { key: 'graduated', label: 'ຈົບການສຶກສາ' },
+                  { key: 'suspended', label: 'ພັກການຮຽນ' },
                   { key: 'dropped', label: 'ອອກຮຽນ' },
                 ] as const
               ).map((item) => {
@@ -346,9 +497,7 @@ export default function AdminRegistrationScreen() {
                     </View>
 
                     <View style={styles.statusBtnRow}>
-                      {(
-                        ['active', 'transferred', 'graduated', 'dropped'] as StudentStatus[]
-                      ).map((st) => {
+                      {STUDENT_STATUS_ORDER.map((st) => {
                         const isCurrent = stu.status === st;
                         return (
                           <TouchableOpacity
@@ -482,7 +631,7 @@ export default function AdminRegistrationScreen() {
 
             <Text style={styles.modalLabel}>ປະເພດການລົງທະບຽນ</Text>
             <View style={[styles.statusBtnRow, { marginBottom: Spacing.lg }]}>
-              {(['new', 'promoted', 'repeat'] as RegistrationType[]).map((rt) => {
+              {(['new', 'returning', 'repeat'] as RegistrationType[]).map((rt) => {
                 const active = pickedRegType === rt;
                 return (
                   <TouchableOpacity
@@ -518,6 +667,64 @@ export default function AdminRegistrationScreen() {
                 title="ບັນທຶກການລົງທະບຽນ"
                 color={Colors.roles.admin.primary}
                 onPress={handleSaveRegistration}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Payment Modal */}
+      <Modal
+        visible={payTarget !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPayTarget(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={Typography.h3}>ບັນທຶກການຈ່າຍເງິນ</Text>
+              <TouchableOpacity onPress={() => setPayTarget(null)} style={styles.closeBtn}>
+                <X size={20} color={Colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            {payTarget ? (
+              <Text style={[styles.studentSub, { marginBottom: Spacing.md }]}>
+                {payTarget.studentName} ({payTarget.studentCode}) • ຈ່າຍແລ້ວ{' '}
+                {formatLak(payTarget.amountPaid)} / {formatLak(payTarget.amountDue)}
+              </Text>
+            ) : null}
+            <Text style={styles.modalLabel}>ຈຳນວນເງິນທີ່ຈ່າຍ (ກີບ)</Text>
+            <TextInput
+              style={styles.input}
+              value={payAmount}
+              onChangeText={setPayAmount}
+              keyboardType="numeric"
+              placeholder="0"
+              placeholderTextColor={Colors.textMuted}
+            />
+            <Text style={styles.modalLabel}>ເລກໃບຮັບເງິນ</Text>
+            <TextInput
+              style={styles.input}
+              value={payReceipt}
+              onChangeText={setPayReceipt}
+              autoCapitalize="characters"
+              placeholder="RC-2026-001"
+              placeholderTextColor={Colors.textMuted}
+            />
+            <View style={styles.modalActions}>
+              <Button
+                title="ຍົກເລີກ"
+                variant="outline"
+                color={Colors.roles.admin.primary}
+                onPress={() => setPayTarget(null)}
+                style={{ flex: 1 }}
+              />
+              <Button
+                title="ບັນທຶກ"
+                color={Colors.roles.admin.primary}
+                onPress={handleSavePayment}
                 style={{ flex: 1 }}
               />
             </View>
@@ -605,6 +812,43 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: Colors.roles.admin.primary,
   },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: Spacing.sm,
+    marginBottom: 4,
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  searchInput: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    fontFamily: Fonts.regular,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  input: {
+    backgroundColor: Colors.surfaceSubtle,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    fontFamily: Fonts.regular,
+    fontSize: 14,
+    color: Colors.textPrimary,
+    marginBottom: Spacing.md,
+  },
   listGap: {
     gap: Spacing.sm,
   },
@@ -682,11 +926,12 @@ const styles = StyleSheet.create({
   },
   statusBtnRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     marginTop: Spacing.sm,
   },
   statusToggleBtn: {
-    flex: 1,
+    flexGrow: 1,
     paddingVertical: 7,
     paddingHorizontal: 4,
     borderRadius: Radius.sm,

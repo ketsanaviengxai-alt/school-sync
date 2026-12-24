@@ -13,46 +13,53 @@ import { Download, FileSpreadsheet, Share2 } from 'lucide-react-native';
 import { Badge, Button, Card, EmptyState, ScreenHeader } from '../../src/components/ui';
 import { useApp } from '../../src/context/AppContext';
 import { SCHOOL_INFO } from '../../src/data/mockData';
-import { classifyGpa, formatLaoAddress } from '../../src/services/schoolCalculations';
+import {
+  classifyGpa,
+  formatLak,
+  formatLaoAddress,
+  isRegistrationComplete,
+} from '../../src/services/schoolCalculations';
 import { Colors, Fonts, Radius, Spacing, Typography } from '../../src/theme/theme';
-import { RegistrationType, StudentStatus } from '../../src/types';
+import { PaymentStatus } from '../../src/types';
+import {
+  PAYMENT_META,
+  REG_TYPE_META,
+  STATUS_META,
+  VERIFY_META,
+  BadgeVariant,
+} from '../../src/utils/registrationMeta';
 import { showAlert } from '../../src/utils/alerts';
 
 type ReportType =
   | 'students'
   | 'teachers'
   | 'registrations'
+  | 'regComplete'
+  | 'regIncomplete'
   | 'academic'
   | 'absences'
   | 'statuses';
 
 const REPORT_TYPES: { key: ReportType; label: string; filePrefix: string }[] = [
-  { key: 'students', label: 'ນັກຮຽນ', filePrefix: 'Tanmixay_Students_Report' },
-  { key: 'teachers', label: 'ຄູ-ອາຈານ', filePrefix: 'Tanmixay_Teachers_Report' },
-  { key: 'registrations', label: 'ການລົງທະບຽນ', filePrefix: 'Tanmixay_Registrations_Report' },
-  { key: 'academic', label: 'ຄະແນນການຮຽນ', filePrefix: 'Tanmixay_Academic_Report' },
-  { key: 'absences', label: 'ການຂາດຮຽນ', filePrefix: 'Tanmixay_Absences_Report' },
-  { key: 'statuses', label: 'ສະຖານະນັກຮຽນ', filePrefix: 'Tanmixay_Statuses_Report' },
+  { key: 'students', label: '6.1 ນັກຮຽນ', filePrefix: 'Tanmixay_Students_Report' },
+  { key: 'teachers', label: '6.2 ຄູ-ອາຈານ', filePrefix: 'Tanmixay_Teachers_Report' },
+  { key: 'registrations', label: '6.3 ການລົງທະບຽນ', filePrefix: 'Tanmixay_Registrations_Report' },
+  { key: 'regComplete', label: '6.4 ລົງທະບຽນສຳເລັດ', filePrefix: 'Tanmixay_Registrations_Completed' },
+  { key: 'regIncomplete', label: '6.5 ລົງທະບຽນບໍ່ສຳເລັດ', filePrefix: 'Tanmixay_Registrations_Incomplete' },
+  { key: 'academic', label: '6.6 ຜົນການຮຽນ', filePrefix: 'Tanmixay_Academic_Report' },
+  { key: 'absences', label: '6.7 ວັນຂາດ', filePrefix: 'Tanmixay_Absences_Report' },
+  { key: 'statuses', label: '6.8 ສະຖານະນັກຮຽນ', filePrefix: 'Tanmixay_Statuses_Report' },
 ];
 
-const STATUS_META: Record<
-  StudentStatus,
-  { label: string; variant: 'success' | 'warning' | 'info' | 'danger' }
-> = {
-  active: { label: 'ກຳລັງຮຽນ', variant: 'success' },
-  transferred: { label: 'ຍ້າຍໂຮງຮຽນ', variant: 'warning' },
-  graduated: { label: 'ຈົບການສຶກສາ', variant: 'info' },
-  dropped: { label: 'ອອກຮຽນ', variant: 'danger' },
-};
+const PAY_FILTERS: { key: 'all' | PaymentStatus; label: string }[] = [
+  { key: 'all', label: 'ທຸກສະຖານະຈ່າຍ' },
+  { key: 'paid', label: 'ຈ່າຍຄົບ' },
+  { key: 'partial', label: 'ຈ່າຍບາງສ່ວນ' },
+  { key: 'unpaid', label: 'ຍັງບໍ່ຈ່າຍ' },
+];
 
-const REG_TYPE_META: Record<
-  RegistrationType,
-  { label: string; variant: 'primary' | 'success' | 'warning' }
-> = {
-  new: { label: 'ລົງທະບຽນໃໝ່', variant: 'primary' },
-  promoted: { label: 'ເລື່ອນຊັ້ນ', variant: 'success' },
-  repeat: { label: 'ຮຽນຊ້ຳຊັ້ນ', variant: 'warning' },
-};
+const isRegReport = (t: ReportType) =>
+  t === 'registrations' || t === 'regComplete' || t === 'regIncomplete';
 
 export default function AdminReportsScreen() {
   const {
@@ -80,12 +87,19 @@ export default function AdminReportsScreen() {
     [students, selectedClassId]
   );
 
+  const [payFilter, setPayFilter] = useState<'all' | PaymentStatus>('all');
+
+  // Reports 6.3–6.5 derive from real Module 2 state (verification + payment)
   const filteredRegistrations = useMemo(
     () =>
-      selectedClassId === 'all'
-        ? registrations
-        : registrations.filter((r) => r.classId === selectedClassId),
-    [registrations, selectedClassId]
+      registrations.filter((r) => {
+        if (selectedClassId !== 'all' && r.classId !== selectedClassId) return false;
+        if (payFilter !== 'all' && r.paymentStatus !== payFilter) return false;
+        if (reportType === 'regComplete') return isRegistrationComplete(r);
+        if (reportType === 'regIncomplete') return !isRegistrationComplete(r);
+        return true;
+      }),
+    [registrations, selectedClassId, payFilter, reportType]
   );
 
   const filteredTeachers = useMemo(() => {
@@ -133,7 +147,7 @@ export default function AdminReportsScreen() {
   const itemCount =
     reportType === 'teachers'
       ? filteredTeachers.length
-      : reportType === 'registrations'
+      : isRegReport(reportType)
       ? filteredRegistrations.length
       : filteredStudents.length;
 
@@ -154,17 +168,15 @@ export default function AdminReportsScreen() {
         { caption: 'ແບ່ງງານສອນ', value: `${teachingAssignments.length}` },
       ];
     }
-    if (reportType === 'registrations') {
-      const newCount = filteredRegistrations.filter(
-        (r) => r.registrationType === 'new'
-      ).length;
-      const promotedCount = filteredRegistrations.filter(
-        (r) => r.registrationType === 'promoted'
-      ).length;
+    if (isRegReport(reportType)) {
+      const paidAmt = filteredRegistrations.reduce((acc, r) => acc + r.amountPaid, 0);
+      const dueAmt = filteredRegistrations.reduce((acc, r) => acc + r.amountDue, 0);
+      const complete = filteredRegistrations.filter((r) => isRegistrationComplete(r)).length;
       return [
         { caption: 'ລົງທະບຽນລວມ', value: `${filteredRegistrations.length}` },
-        { caption: 'ລົງທະບຽນໃໝ່', value: `${newCount}` },
-        { caption: 'ເລື່ອນຊັ້ນ', value: `${promotedCount}` },
+        { caption: 'ສຳເລັດ', value: `${complete}` },
+        { caption: 'ເກັບແລ້ວ', value: `${formatLak(paidAmt)}` },
+        { caption: 'ຄ້າງຈ່າຍ', value: `${formatLak(Math.max(dueAmt - paidAmt, 0))}` },
       ];
     }
     if (reportType === 'absences') {
@@ -230,12 +242,16 @@ export default function AdminReportsScreen() {
       return [...headerLines, ...rows].join('\n');
     }
 
-    if (reportType === 'registrations') {
+    if (isRegReport(reportType)) {
       const rows = filteredRegistrations.map((reg, i) => {
         const label = REG_TYPE_META[reg.registrationType].label;
         return `${i + 1}. [${reg.id}] ${reg.studentName} (${reg.studentCode}) — ຫ້ອງ ${
           reg.className
-        } | ${label} (${reg.registeredAt})`;
+        } | ${label} (${reg.registeredAt}) | ${VERIFY_META[reg.verificationStatus].label} | ${
+          PAYMENT_META[reg.paymentStatus].label
+        } ${formatLak(reg.amountPaid)}/${formatLak(reg.amountDue)}${
+          reg.receiptRef ? ` | ໃບຮັບເງິນ ${reg.receiptRef}` : ''
+        }`;
       });
       return [...headerLines, ...rows].join('\n');
     }
@@ -272,11 +288,12 @@ export default function AdminReportsScreen() {
       return `\uFEFF${header}\n${rows.join('\n')}`;
     }
 
-    if (reportType === 'registrations') {
-      const header = 'RegistrationId,StudentCode,StudentName,Class,AcademicYear,Type,RegisteredAt';
+    if (isRegReport(reportType)) {
+      const header =
+        'RegistrationId,StudentCode,StudentName,Class,AcademicYear,Type,RegisteredAt,Verification,PaymentStatus,AmountDue,AmountPaid,ReceiptRef,PaidAt,Complete';
       const rows = filteredRegistrations.map(
         (reg) =>
-          `"${reg.id}","${reg.studentCode}","${reg.studentName}","${reg.className}","${reg.academicYear}","${REG_TYPE_META[reg.registrationType].label}","${reg.registeredAt}"`
+          `"${reg.id}","${reg.studentCode}","${reg.studentName}","${reg.className}","${reg.academicYear}","${REG_TYPE_META[reg.registrationType].label}","${reg.registeredAt}","${VERIFY_META[reg.verificationStatus].label}","${PAYMENT_META[reg.paymentStatus].label}",${reg.amountDue},${reg.amountPaid},"${reg.receiptRef ?? ''}","${reg.paidAt ?? ''}","${isRegistrationComplete(reg) ? 'Y' : 'N'}"`
       );
       return `\uFEFF${header}\n${rows.join('\n')}`;
     }
@@ -397,6 +414,34 @@ export default function AdminReportsScreen() {
               );
             })}
           </ScrollView>
+
+          {isRegReport(reportType) ? (
+            <>
+              <Text style={[styles.filterLabel, { marginTop: Spacing.md }]}>
+                ກັ່ນຕອງຕາມສະຖານະການຈ່າຍເງິນ
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                {PAY_FILTERS.map((pf) => {
+                  const active = pf.key === payFilter;
+                  return (
+                    <TouchableOpacity
+                      key={pf.key}
+                      onPress={() => setPayFilter(pf.key)}
+                      style={[styles.chip, active && styles.chipActive]}
+                    >
+                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                        {pf.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </>
+          ) : null}
         </Card>
 
         {/* Report Preview Card */}
@@ -405,7 +450,7 @@ export default function AdminReportsScreen() {
             <View style={styles.previewTitleWrap}>
               <FileSpreadsheet size={18} color={Colors.roles.admin.primary} />
               <View style={{ flex: 1 }}>
-                <Text style={Typography.h3}>ລາຍງານ{currentReportMeta.label}</Text>
+                <Text style={Typography.h3}>ລາຍງານ {currentReportMeta.label}</Text>
                 <Text style={Typography.caption}>
                   {SCHOOL_INFO.shortName} • {selectedClassName} • ສົກຮຽນ{' '}
                   {activeAcademicYear.name}
@@ -422,7 +467,9 @@ export default function AdminReportsScreen() {
                 {idx > 0 ? <View style={styles.summaryDivider} /> : null}
                 <View style={styles.summaryBox}>
                   <Text style={styles.summaryCaption}>{cell.caption}</Text>
-                  <Text style={styles.summaryVal}>{cell.value}</Text>
+                  <Text style={styles.summaryVal} numberOfLines={1} adjustsFontSizeToFit>
+                    {cell.value}
+                  </Text>
                 </View>
               </React.Fragment>
             ))}
@@ -466,10 +513,12 @@ export default function AdminReportsScreen() {
                 );
               })}
             </View>
-          ) : reportType === 'registrations' ? (
+          ) : isRegReport(reportType) ? (
             <View style={styles.reportList}>
               {filteredRegistrations.map((reg, idx) => {
                 const meta = REG_TYPE_META[reg.registrationType];
+                const payMeta = PAYMENT_META[reg.paymentStatus];
+                const verMeta = VERIFY_META[reg.verificationStatus];
                 return (
                   <View
                     key={reg.id}
@@ -488,8 +537,13 @@ export default function AdminReportsScreen() {
                       <Text style={styles.tdCode}>
                         ຫ້ອງ {reg.className} • ສົກຮຽນ {reg.academicYear} • {reg.registeredAt}
                       </Text>
+                      <Text style={styles.tdAddress} numberOfLines={1}>
+                        {meta.label} • {verMeta.label} • {formatLak(reg.amountPaid)}/
+                        {formatLak(reg.amountDue)}
+                        {reg.receiptRef ? ` • ${reg.receiptRef}` : ''}
+                      </Text>
                     </View>
-                    <Badge label={meta.label} variant={meta.variant} />
+                    <Badge label={payMeta.label} variant={payMeta.variant} />
                   </View>
                 );
               })}
@@ -503,7 +557,7 @@ export default function AdminReportsScreen() {
                 );
 
                 let metricLabel = '';
-                let badgeVariant: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' =
+                let badgeVariant: BadgeVariant =
                   'primary';
                 let subLine = `${stu.studentCode} • ຫ້ອງ ${stu.className}`;
 

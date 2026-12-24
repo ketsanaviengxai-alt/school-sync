@@ -22,7 +22,7 @@ import {
   TeachingAssignment,
   TimetableSlot,
 } from '../types';
-import { CURRENT_SCHEMA_VERSION } from '../services/storageService';
+import { CURRENT_SCHEMA_VERSION, DEFAULT_TUITION_FEE } from '../services/storageService';
 
 /**
  * School Metadata (ໂຮງຮຽນມັດທະຍົມສຶກສາສົມບູນຕານມີໄຊ — ນະຄອນຫຼວງວຽງຈັນ)
@@ -704,9 +704,18 @@ export const MOCK_REGISTRATIONS: StudentRegistration[] = MOCK_STUDENTS.map((stu,
   gradeLevel: stu.gradeLevel,
   academicYear: stu.status === 'graduated' ? '2025-2026' : '2026-2027',
   semester: 1,
-  registrationType: idx < 2 ? 'promoted' : 'new',
+  registrationType: idx < 2 ? 'promoted' : idx % 3 === 0 ? 'returning' : 'new',
   registeredAt: stu.status === 'graduated' ? '2025-09-01' : '2026-09-02',
   recordedBy: 'ອຈ. ວິໄລພອນ ແກ້ວມະນີ (AC01)',
+  // Mix of states so reports 6.3–6.5 show real, differentiated data
+  verificationStatus: idx % 5 === 4 ? 'pending' : 'verified',
+  verifiedBy: idx % 5 === 4 ? undefined : 'ອຈ. ວິໄລພອນ ແກ້ວມະນີ (AC01)',
+  verifiedAt: idx % 5 === 4 ? undefined : '2026-09-02',
+  paymentStatus: idx % 3 === 0 ? 'paid' : idx % 3 === 1 ? 'partial' : 'unpaid',
+  amountDue: DEFAULT_TUITION_FEE,
+  amountPaid: idx % 3 === 0 ? DEFAULT_TUITION_FEE : idx % 3 === 1 ? 250000 : 0,
+  receiptRef: idx % 3 === 2 ? undefined : `RC-2026-${String(idx + 1).padStart(3, '0')}`,
+  paidAt: idx % 3 === 2 ? undefined : '2026-09-03',
 }));
 
 // ============================================================================

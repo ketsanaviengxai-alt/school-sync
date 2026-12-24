@@ -23,6 +23,7 @@ import {
 } from '../data/mockData';
 import {
   computeAbsenceSummary,
+  derivePaymentStatus,
   formatLaoAddress,
   getNotificationsForStudent,
   isNotificationReadByStudent,
@@ -30,7 +31,7 @@ import {
   recalculateStudentsAndSummaries,
   todayISO,
 } from '../services/schoolCalculations';
-import { CURRENT_SCHEMA_VERSION, storageService } from '../services/storageService';
+import { CURRENT_SCHEMA_VERSION, DEFAULT_TUITION_FEE, storageService } from '../services/storageService';
 import {
   AbsenceSummary,
   AcademicStaff,
@@ -208,7 +209,16 @@ interface AppContextValue {
     studentId: string;
     classId: string;
     registrationType?: RegistrationType;
+    amountDue?: number;
   }) => void;
+  verifyRegistration: (
+    registrationId: string,
+    result: 'verified' | 'rejected' | 'pending'
+  ) => void;
+  recordPayment: (
+    registrationId: string,
+    payload: { amount: number; receiptRef: string; paidAt?: string }
+  ) => void;
   promoteStudents: (studentIds: string[]) => void;
   updateStudentStatus: (studentId: string, status: StudentStatus, note?: string) => void;
 
@@ -1025,6 +1035,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         registrationType: 'new',
         registeredAt: todayISO(),
         recordedBy: actor,
+        verificationStatus: 'pending',
+        paymentStatus: 'unpaid',
+        amountDue: DEFAULT_TUITION_FEE,
+        amountPaid: 0,
       };
       return [reg, ...prev];
     });
@@ -1435,6 +1449,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     studentId,
     classId,
     registrationType = 'new',
+    amountDue = DEFAULT_TUITION_FEE,
   }) => {
     const stu = rawStudents.find((s) => s.id === studentId);
     const cls = classes.find((c) => c.id === classId);
@@ -1476,9 +1491,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         registrationType,
         registeredAt: todayISO(),
         recordedBy: actor,
+        verificationStatus: 'pending',
+        paymentStatus: 'unpaid',
+        amountDue,
+        amountPaid: 0,
       };
       return [created, ...prev];
     });
+  };
+
+  const verifyRegistration: AppContextValue['verifyRegistration'] = (registrationId, result) => {
+    const actor = currentUser
+      ? `${currentUser.displayName} (${currentUser.identifier})`
+      : 'ພະແນກວິຊາການ';
+    setRegistrations((prev) =>
+      prev.map((r) =>
+        r.id === registrationId
+          ? {
+              ...r,
+              verificationStatus: result,
+              verifiedBy: result === 'pending' ? undefined : actor,
+              verifiedAt: result === 'pending' ? undefined : todayISO(),
+            }
+          : r
+      )
+    );
+  };
+
+  const recordPayment: AppContextValue['recordPayment'] = (
+    registrationId,
+    { amount, receiptRef, paidAt }
+  ) => {
+    if (!(amount > 0)) return;
+    setRegistrations((prev) =>
+      prev.map((r) => {
+        if (r.id !== registrationId) return r;
+        const amountPaid = Math.min(r.amountDue, r.amountPaid + amount);
+        return {
+          ...r,
+          amountPaid,
+          paymentStatus: derivePaymentStatus(amountPaid, r.amountDue),
+          receiptRef: receiptRef.trim() || r.receiptRef,
+          paidAt: paidAt ?? todayISO(),
+        };
+      })
+    );
   };
 
   const promoteStudents = (studentIds: string[]) => {
@@ -1545,6 +1602,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             registrationType: 'promoted',
             registeredAt: todayISO(),
             recordedBy: actor,
+            verificationStatus: 'pending',
+            paymentStatus: 'unpaid',
+            amountDue: DEFAULT_TUITION_FEE,
+            amountPaid: 0,
           };
         });
         return [...newRegs, ...prev];
@@ -1597,6 +1658,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         active: 'ກັບມາຮຽນປົກກະຕິ',
         transferred: 'ຍ້າຍໂຮງຮຽນ',
         graduated: 'ຈົບການສຶກສາ',
+        suspended: 'ພັກການຮຽນຊົ່ວຄາວ',
         dropped: 'ອອກຮຽນ',
       };
       const record: StudentStatusRecord = {
@@ -1716,6 +1778,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addTimetableSlot,
         deleteTimetableSlot,
         addRegistration,
+        verifyRegistration,
+        recordPayment,
         promoteStudents,
         updateStudentStatus,
         addAcademicStaff,

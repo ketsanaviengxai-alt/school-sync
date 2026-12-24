@@ -3,9 +3,11 @@ import {
   AttendanceRecord,
   DayOfWeek,
   NotificationItem,
+  PaymentStatus,
   SchoolClass,
   SemesterSummary,
   Student,
+  StudentRegistration,
   SubjectScore,
 } from '../types';
 
@@ -253,4 +255,24 @@ export function isNotificationReadByStudent(
     return notification.readBy.includes(studentId);
   }
   return notification.isRead;
+}
+
+// ----------------------------------------------------------------------------
+// Registration completion (Module 2 → Reports 6.3–6.5)
+// A registration is "complete" (ສຳເລັດ) when its data is verified AND fees are fully paid.
+// ----------------------------------------------------------------------------
+export function isRegistrationComplete(
+  reg: Pick<StudentRegistration, 'verificationStatus' | 'paymentStatus'>
+): boolean {
+  return reg.verificationStatus === 'verified' && reg.paymentStatus === 'paid';
+}
+
+export function derivePaymentStatus(amountPaid: number, amountDue: number): PaymentStatus {
+  if (amountPaid <= 0) return 'unpaid';
+  if (amountPaid >= amountDue) return 'paid';
+  return 'partial';
+}
+
+export function formatLak(amount: number): string {
+  return `${Math.round(amount).toLocaleString('en-US')} ກີບ`;
 }

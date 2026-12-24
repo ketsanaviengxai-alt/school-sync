@@ -7,10 +7,28 @@ import { detectRoleFromId } from '../utils/idHelpers';
  * Clean repository interface so Firebase / REST API can be swapped in later.
  */
 
-const DATA_STORAGE_KEY = '@tanmixay_school_sync_data_v5';
-const SESSION_STORAGE_KEY = '@tanmixay_school_sync_session_v5';
+const DATA_STORAGE_KEY = '@tanmixay_school_sync_data_v6';
+const SESSION_STORAGE_KEY = '@tanmixay_school_sync_session_v6';
+const LEGACY_DATA_STORAGE_KEY = '@tanmixay_school_sync_data_v5';
+const LEGACY_SESSION_STORAGE_KEY = '@tanmixay_school_sync_session_v5';
 
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
+export const DEFAULT_TUITION_FEE = 500000; // LAK per semester registration
+
+/** v5 → v6: registrations gain verification + payment fields. */
+function migrateV5ToV6(data: PersistedSchoolData): PersistedSchoolData {
+  return {
+    ...data,
+    version: CURRENT_SCHEMA_VERSION,
+    registrations: (data.registrations ?? []).map((r) => ({
+      ...r,
+      verificationStatus: r.verificationStatus ?? 'verified',
+      paymentStatus: r.paymentStatus ?? 'paid',
+      amountDue: r.amountDue ?? DEFAULT_TUITION_FEE,
+      amountPaid: r.amountPaid ?? DEFAULT_TUITION_FEE,
+    })),
+  };
+}
 
 export interface SchoolStorageRepository {
   loadData(): Promise<PersistedSchoolData | null>;
@@ -24,12 +42,19 @@ export const storageService: SchoolStorageRepository = {
   async loadData(): Promise<PersistedSchoolData | null> {
     try {
       const raw = await AsyncStorage.getItem(DATA_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as PersistedSchoolData;
-      if (!parsed || parsed.version !== CURRENT_SCHEMA_VERSION) {
-        return null;
+      if (raw) {
+        const parsed = JSON.parse(raw) as PersistedSchoolData;
+        return parsed?.version === CURRENT_SCHEMA_VERSION ? parsed : null;
       }
-      return parsed;
+      // Migrate legacy v5 snapshot, if any
+      const legacyRaw = await AsyncStorage.getItem(LEGACY_DATA_STORAGE_KEY);
+      if (!legacyRaw) return null;
+      const legacy = JSON.parse(legacyRaw) as PersistedSchoolData;
+      if (!legacy || legacy.version !== 5) return null;
+      const migrated = migrateV5ToV6(legacy);
+      await AsyncStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(migrated));
+      await AsyncStorage.removeItem(LEGACY_DATA_STORAGE_KEY);
+      return migrated;
     } catch (err) {
       console.warn('[storageService] Failed to load school data:', err);
       return null;
@@ -47,6 +72,7 @@ export const storageService: SchoolStorageRepository = {
   async clearData(): Promise<void> {
     try {
       await AsyncStorage.removeItem(DATA_STORAGE_KEY);
+      await AsyncStorage.removeItem(LEGACY_DATA_STORAGE_KEY);
     } catch (err) {
       console.warn('[storageService] Failed to clear school data:', err);
     }
@@ -73,6 +99,7 @@ export const storageService: SchoolStorageRepository = {
     try {
       if (!account) {
         await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
+        await AsyncStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
         return;
       }
       await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(account));
